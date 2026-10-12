@@ -11,22 +11,26 @@ variants = ["dgetf2"] + ["bloc_" + b for b in bloc_sizes]
 sizes = []
 times = {}
 
-batches = 1
+batches = 5
 
 n = 50
-while n <= 1500:
+while n <= 1400:
     sizes.append(round(n))
     n *= 1.25
 
 for v in variants:
     times[v] = [0.0] * len(sizes)
 
+env = os.environ.copy()
+env["OMP_NUM_THREADS"] = "1"
+env["OPENBLAS_NUM_THREADS"] = "1"
+
 for i in range(batches):
     for j in range(len(sizes)):
         n = str(sizes[j])
         print(f"batch: {i+1}/{batches}, n = {n}")
         
-        result = subprocess.run(["./build/testings/perf_dgetrf", "-v", "dgetf2", "-M", n, "-K", n, "-N", n], capture_output=True, text=True)
+        result = subprocess.run(["./build/testings/perf_dgetrf", "-v", "dgetf2", "-M", n, "-K", n, "-N", n], capture_output=True, text=True, env=env)
         match = re.search(r":\s*([0-9.eE+-]+)\s+GFlop/s", result.stdout)
 
         if not match:
@@ -40,9 +44,7 @@ for b in bloc_sizes:
             n = str(sizes[j])
             print(f"batch: {i+1}/{batches}, n = {n}")
 
-            env = os.environ.copy()
             env["DGETRF_BLOCKSIZE"] = str(b)
-            
             result = subprocess.run(["./build/testings/perf_dgetrf", "-v", "bloc", "-M", n, "-K", n, "-N", n], capture_output=True, text=True, env=env)
             match = re.search(r":\s*([0-9.eE+-]+)\s+GFlop/s", result.stdout)
 
