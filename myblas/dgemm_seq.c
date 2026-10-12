@@ -75,7 +75,7 @@ static int dgemm_seq_block_size = -1;
             }                                                                                                                                                  \
             for (k = 0; k < K; k++) {                                                                                                                          \
                 for (m = 0; m < M; m++) {                                                                                                                      \
-                    C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * n + k];                                                                                 \
+                    C[ldc * n + m] += alpha * A[lda * (DIMA1) + (DIMA2)] * B[ldb * (DIMB1) + (DIMB2)];                                                         \
                 }                                                                                                                                              \
             }                                                                                                                                                  \
         }                                                                                                                                                      \
@@ -169,6 +169,28 @@ int dgemm_seq_jik(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE t
     return ALGONUM_SUCCESS;
 }
 
+int dgemm_seq_jki(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha,
+                  const double *A, const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
+    int m, n, k;
+
+    if (transA == CblasNoTrans) {
+        if (transB == CblasNoTrans) {
+            DGEMM_JKI(k, m, n, k)
+        } else {
+            DGEMM_JKI(k, m, k, n)
+        }
+    } else {
+        if (transB == CblasNoTrans) {
+            DGEMM_JKI(m, k, n, k)
+        } else {
+            DGEMM_JKI(m, k, k, n)
+        }
+    }
+
+    // affiche(M, N, C, ldc, stdout);
+    return ALGONUM_SUCCESS;
+}
+
 /**
  * @brief Registers a sequential DGEMM variant.
  *
@@ -204,3 +226,4 @@ REGISTER_DGEMM_VARIANT(seq, dgemm_seq, "seq")
 REGISTER_DGEMM_VARIANT(seq_kij, dgemm_seq_kij, "seq_kij")
 REGISTER_DGEMM_VARIANT(seq_ijk, dgemm_seq_ijk, "seq_ijk")
 REGISTER_DGEMM_VARIANT(seq_jik, dgemm_seq_jik, "seq_jik")
+REGISTER_DGEMM_VARIANT(seq_jki, dgemm_seq_jki, "seq_jki")
