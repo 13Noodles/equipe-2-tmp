@@ -13,11 +13,73 @@
  *
  */
 #include "myblas.h"
-#include "utils.h"
+// #include "utils.h"
 
 // Exemple of ways to add additionnal parameters to your kernel
 // See the registration function to change its value
 static int dgemm_seq_block_size = -1;
+
+#define DGEMM_IJK(DIMA1, DIMA2, DIMB1, DIMB2)                                                                                                                  \
+    {                                                                                                                                                          \
+        for (m = 0; m < M; m++) {                                                                                                                              \
+            for (n = 0; n < N; n++) {                                                                                                                          \
+                if (beta != 1.) {                                                                                                                              \
+                    C[ldc * n + m] = beta * C[ldc * n + m];                                                                                                    \
+                }                                                                                                                                              \
+                for (k = 0; k < K; k++) {                                                                                                                      \
+                    C[ldc * n + m] += alpha * A[lda * (DIMA1) + (DIMA2)] * B[ldb * (DIMB1) + (DIMB2)];                                                         \
+                }                                                                                                                                              \
+            }                                                                                                                                                  \
+        }                                                                                                                                                      \
+    }
+
+#define DGEMM_KIJ(DIMA1, DIMA2, DIMB1, DIMB2)                                                                                                                  \
+    {                                                                                                                                                          \
+        if (beta != 1.) {                                                                                                                                      \
+            for (m = 0; m < M; m++) {                                                                                                                          \
+                for (n = 0; n < N; n++) {                                                                                                                      \
+                    C[ldc * n + m] = beta * C[ldc * n + m];                                                                                                    \
+                }                                                                                                                                              \
+            }                                                                                                                                                  \
+        }                                                                                                                                                      \
+        for (k = 0; k < K; k++) {                                                                                                                              \
+            for (m = 0; m < M; m++) {                                                                                                                          \
+                for (n = 0; n < N; n++) {                                                                                                                      \
+                    C[ldc * n + m] += alpha * A[lda * (DIMA1) + (DIMA2)] * B[ldb * (DIMB1) + (DIMB2)];                                                         \
+                }                                                                                                                                              \
+            }                                                                                                                                                  \
+        }                                                                                                                                                      \
+    }
+
+#define DGEMM_JIK(DIMA1, DIMA2, DIMB1, DIMB2)                                                                                                                  \
+    {                                                                                                                                                          \
+        for (n = 0; n < N; n++) {                                                                                                                              \
+            for (m = 0; m < M; m++) {                                                                                                                          \
+                if (beta != 1.) {                                                                                                                              \
+                    C[ldc * n + m] = beta * C[ldc * n + m];                                                                                                    \
+                }                                                                                                                                              \
+                for (k = 0; k < K; k++) {                                                                                                                      \
+                    C[ldc * n + m] += alpha * A[lda * (DIMA1) + (DIMA2)] * B[ldb * (DIMB1) + (DIMB2)];                                                         \
+                }                                                                                                                                              \
+            }                                                                                                                                                  \
+        }                                                                                                                                                      \
+    }
+
+#define DGEMM_JKI(DIMA1, DIMA2, DIMB1, DIMB2)                                                                                                                  \
+    {                                                                                                                                                          \
+        for (n = 0; n < N; n++) {                                                                                                                              \
+            if (beta != 1.) {                                                                                                                                  \
+                for (m = 0; m < M; m++) {                                                                                                                      \
+                    C[ldc * n + m] = beta * C[ldc * n + m];                                                                                                    \
+                }                                                                                                                                              \
+            }                                                                                                                                                  \
+            for (k = 0; k < K; k++) {                                                                                                                          \
+                for (m = 0; m < M; m++) {                                                                                                                      \
+                    C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * n + k];                                                                                 \
+                }                                                                                                                                              \
+            }                                                                                                                                                  \
+        }                                                                                                                                                      \
+    }
 
 int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha, const double *A,
               const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
@@ -25,57 +87,19 @@ int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE trans
 
     if (transA == CblasNoTrans) {
         if (transB == CblasNoTrans) {
-            for (n = 0; n < N; n++) {
-                if (beta != 1.) {
-                    for (m = 0; m < M; m++) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                }
-                for (k = 0; k < K; k++) {
-                    for (m = 0; m < M; m++) {
-                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * n + k];
-                    }
-                }
-            }
+            DGEMM_JKI(k, m, n, k)
         } else {
-            for (m = 0; m < M; m++) {
-                for (n = 0; n < N; n++) {
-                    if (beta != 1.) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                    for (k = 0; k < K; k++) {
-                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * k + n];
-                    }
-                }
-            }
+            DGEMM_IJK(k, m, k, n)
         }
     } else {
         if (transB == CblasNoTrans) {
-            for (m = 0; m < M; m++) {
-                for (n = 0; n < N; n++) {
-                    if (beta != 1.) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                    for (k = 0; k < K; k++) {
-                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * n + k];
-                    }
-                }
-            }
+            DGEMM_IJK(m, k, n, k)
         } else {
-            for (m = 0; m < M; m++) {
-                for (n = 0; n < N; n++) {
-                    if (beta != 1.) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                    for (k = 0; k < K; k++) {
-                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * k + n];
-                    }
-                }
-            }
+            DGEMM_IJK(m, k, k, n)
         }
     }
 
-    affiche(M, N, C, ldc, stdout);
+    // affiche(M, N, C, ldc, stdout);
     return ALGONUM_SUCCESS;
 }
 
@@ -85,71 +109,19 @@ int dgemm_seq_kij(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE t
 
     if (transA == CblasNoTrans) {
         if (transB == CblasNoTrans) {
-            if (beta != 1.) {
-                for (m = 0; m < M; m++) {
-                    for (n = 0; n < N; n++) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                }
-            }
-            for (k = 0; k < K; k++) {
-                for (m = 0; m < M; m++) {
-                    for (n = 0; n < N; n++) {
-                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * n + k];
-                    }
-                }   
-            }
+            DGEMM_KIJ(k, m, n, k)
         } else {
-            if (beta != 1.) {
-                for (m = 0; m < M; m++) {
-                    for (n = 0; n < N; n++) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                }
-            }
-            for (k = 0; k < K; k++) {
-                for (m = 0; m < M; m++) {
-                    for (n = 0; n < N; n++) {
-                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * k + n];
-                    }
-                }
-            }
+            DGEMM_KIJ(k, m, k, n)
         }
     } else {
         if (transB == CblasNoTrans) {
-            if (beta != 1.) {
-                for (m = 0; m < M; m++) {
-                    for (n = 0; n < N; n++) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                }
-            }
-            for (k = 0; k < K; k++) {
-                for (m = 0; m < M; m++) {
-                    for (n = 0; n < N; n++) {
-                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * n + k];
-                    }
-                }
-            }
+            DGEMM_KIJ(m, k, n, k)
         } else {
-            if (beta != 1.) {
-                for (m = 0; m < M; m++) {
-                    for (n = 0; n < N; n++) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                }
-            }
-            for (k = 0; k < K; k++) {
-                for (m = 0; m < M; m++) {
-                    for (n = 0; n < N; n++) {
-                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * k + n];
-                    }
-                }
-            }
+            DGEMM_KIJ(m, k, k, n)
         }
     }
 
-    affiche(M, N, C, ldc, stdout);
+    // affiche(M, N, C, ldc, stdout);
     return ALGONUM_SUCCESS;
 }
 
@@ -159,55 +131,19 @@ int dgemm_seq_ijk(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE t
 
     if (transA == CblasNoTrans) {
         if (transB == CblasNoTrans) {
-            for (m = 0; m < M; m++) {
-                for (n = 0; n < N; n++) {
-                    if (beta != 1.) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                    for (k = 0; k < K; k++) {
-                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * n + k];
-                    }
-                }
-            }
+            DGEMM_IJK(k, m, n, k)
         } else {
-            for (m = 0; m < M; m++) {
-                for (n = 0; n < N; n++) {
-                    if (beta != 1.) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                    for (k = 0; k < K; k++) {
-                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * k + n];
-                    }
-                }
-            }
+            DGEMM_IJK(k, m, k, n)
         }
     } else {
         if (transB == CblasNoTrans) {
-            for (m = 0; m < M; m++) {
-                for (n = 0; n < N; n++) {
-                    if (beta != 1.) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                    for (k = 0; k < K; k++) {
-                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * n + k];
-                    }
-                }
-            }
+            DGEMM_IJK(m, k, n, k)
         } else {
-            for (m = 0; m < M; m++) {
-                for (n = 0; n < N; n++) {
-                    if (beta != 1.) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                    for (k = 0; k < K; k++) {
-                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * k + n];
-                    }
-                }
-            }
+            DGEMM_IJK(m, k, k, n)
         }
     }
 
-    affiche(M, N, C, ldc, stdout);
+    // affiche(M, N, C, ldc, stdout);
     return ALGONUM_SUCCESS;
 }
 
@@ -217,55 +153,19 @@ int dgemm_seq_jik(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE t
 
     if (transA == CblasNoTrans) {
         if (transB == CblasNoTrans) {
-            for (n = 0; n < N; n++) {
-                for (m = 0; m < M; m++) {
-                    if (beta != 1.) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                    for (k = 0; k < K; k++) {
-                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * n + k];
-                    }
-                }
-            }
+            DGEMM_JIK(k, m, n, k)
         } else {
-            for (n = 0; n < N; n++) {
-                for (m = 0; m < M; m++) {
-                    if (beta != 1.) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                    for (k = 0; k < K; k++) {
-                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * k + n];
-                    }
-                }
-            }
+            DGEMM_JIK(k, m, k, n)
         }
     } else {
         if (transB == CblasNoTrans) {
-            for (n = 0; n < N; n++) {
-                for (m = 0; m < M; m++) {
-                    if (beta != 1.) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                    for (k = 0; k < K; k++) {
-                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * n + k];
-                    }
-                }
-            }
+            DGEMM_JIK(m, k, n, k)
         } else {
-            for (n = 0; n < N; n++) {
-                for (m = 0; m < M; m++) {
-                    if (beta != 1.) {
-                        C[ldc * n + m] = beta * C[ldc * n + m];
-                    }
-                    for (k = 0; k < K; k++) {
-                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * k + n];
-                    }
-                }
-            }
+            DGEMM_JIK(m, k, k, n)
         }
     }
 
-    affiche(M, N, C, ldc, stdout);
+    // affiche(M, N, C, ldc, stdout);
     return ALGONUM_SUCCESS;
 }
 
