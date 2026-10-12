@@ -81,6 +81,40 @@ static int dgemm_seq_block_size = -1;
         }                                                                                                                                                      \
     }
 
+#define GENERATE_DGEMM_VARIANT(name, dgemm_macro)                                                                                                              \
+    int dgemm_seq_##name(CBLAS_LAYOUT layout,                                                                                                                  \
+                         CBLAS_TRANSPOSE transA,                                                                                                               \
+                         CBLAS_TRANSPOSE transB,                                                                                                               \
+                         const int M,                                                                                                                          \
+                         const int N,                                                                                                                          \
+                         const int K,                                                                                                                          \
+                         const double alpha,                                                                                                                   \
+                         const double *A,                                                                                                                      \
+                         const int lda,                                                                                                                        \
+                         const double *B,                                                                                                                      \
+                         const int ldb,                                                                                                                        \
+                         const double beta,                                                                                                                    \
+                         double *C,                                                                                                                            \
+                         const int ldc) {                                                                                                                      \
+        int m, n, k;                                                                                                                                           \
+                                                                                                                                                               \
+        if (transA == CblasNoTrans) {                                                                                                                          \
+            if (transB == CblasNoTrans) {                                                                                                                      \
+                dgemm_macro(k, m, n, k)                                                                                                                        \
+            } else {                                                                                                                                           \
+                dgemm_macro(k, m, k, n)                                                                                                                        \
+            }                                                                                                                                                  \
+        } else {                                                                                                                                               \
+            if (transB == CblasNoTrans) {                                                                                                                      \
+                dgemm_macro(m, k, n, k)                                                                                                                        \
+            } else {                                                                                                                                           \
+                dgemm_macro(m, k, k, n)                                                                                                                        \
+            }                                                                                                                                                  \
+        }                                                                                                                                                      \
+                                                                                                                                                               \
+        return ALGONUM_SUCCESS;                                                                                                                                \
+    }
+
 int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha, const double *A,
               const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
     int m, n, k;
@@ -103,93 +137,10 @@ int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE trans
     return ALGONUM_SUCCESS;
 }
 
-int dgemm_seq_kij(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha,
-                  const double *A, const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
-    int m, n, k;
-
-    if (transA == CblasNoTrans) {
-        if (transB == CblasNoTrans) {
-            DGEMM_KIJ(k, m, n, k)
-        } else {
-            DGEMM_KIJ(k, m, k, n)
-        }
-    } else {
-        if (transB == CblasNoTrans) {
-            DGEMM_KIJ(m, k, n, k)
-        } else {
-            DGEMM_KIJ(m, k, k, n)
-        }
-    }
-
-    // affiche(M, N, C, ldc, stdout);
-    return ALGONUM_SUCCESS;
-}
-
-int dgemm_seq_ijk(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha,
-                  const double *A, const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
-    int m, n, k;
-
-    if (transA == CblasNoTrans) {
-        if (transB == CblasNoTrans) {
-            DGEMM_IJK(k, m, n, k)
-        } else {
-            DGEMM_IJK(k, m, k, n)
-        }
-    } else {
-        if (transB == CblasNoTrans) {
-            DGEMM_IJK(m, k, n, k)
-        } else {
-            DGEMM_IJK(m, k, k, n)
-        }
-    }
-
-    // affiche(M, N, C, ldc, stdout);
-    return ALGONUM_SUCCESS;
-}
-
-int dgemm_seq_jik(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha,
-                  const double *A, const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
-    int m, n, k;
-
-    if (transA == CblasNoTrans) {
-        if (transB == CblasNoTrans) {
-            DGEMM_JIK(k, m, n, k)
-        } else {
-            DGEMM_JIK(k, m, k, n)
-        }
-    } else {
-        if (transB == CblasNoTrans) {
-            DGEMM_JIK(m, k, n, k)
-        } else {
-            DGEMM_JIK(m, k, k, n)
-        }
-    }
-
-    // affiche(M, N, C, ldc, stdout);
-    return ALGONUM_SUCCESS;
-}
-
-int dgemm_seq_jki(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha,
-                  const double *A, const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
-    int m, n, k;
-
-    if (transA == CblasNoTrans) {
-        if (transB == CblasNoTrans) {
-            DGEMM_JKI(k, m, n, k)
-        } else {
-            DGEMM_JKI(k, m, k, n)
-        }
-    } else {
-        if (transB == CblasNoTrans) {
-            DGEMM_JKI(m, k, n, k)
-        } else {
-            DGEMM_JKI(m, k, k, n)
-        }
-    }
-
-    // affiche(M, N, C, ldc, stdout);
-    return ALGONUM_SUCCESS;
-}
+GENERATE_DGEMM_VARIANT(kij, DGEMM_KIJ);
+GENERATE_DGEMM_VARIANT(ijk, DGEMM_IJK)
+GENERATE_DGEMM_VARIANT(jik, DGEMM_JIK)
+GENERATE_DGEMM_VARIANT(jki, DGEMM_JKI)
 
 /**
  * @brief Registers a sequential DGEMM variant.
