@@ -10,10 +10,9 @@ times = {}
 batches = 1
 
 n = 50
-for v in variants:
-    while n <= 1500:
-        sizes.append(round(n))
-        n *= 1.25
+while n <= 1500:
+    sizes.append(round(n))
+    n *= 1.25
 
 for v in variants:
     times[v] = [0.0] * len(sizes)
