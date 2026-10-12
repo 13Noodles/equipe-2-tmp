@@ -13,100 +13,294 @@
  *
  */
 #include "myblas.h"
+#include "utils.h"
 
 // Exemple of ways to add additionnal parameters to your kernel
 // See the registration function to change its value
 static int dgemm_seq_block_size = -1;
 
-int dgemm_seq( CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA,
-               CBLAS_TRANSPOSE transB, const int M, const int N,
-               const int K, const double alpha, const double *A,
-               const int lda, const double *B, const int ldb,
-               const double beta, double *C, const int ldc )
-{
+int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha, const double *A,
+              const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
     int m, n, k;
 
-    if ( transA == CblasNoTrans ) {
-        if ( transB == CblasNoTrans ) {
-            for( n=0; n<N; n++ ) {
-                if ( beta != 1. ) {
-                    for( m=0; m<M; m++ ) {
-                        C[ ldc * n + m ] = beta * C[ ldc * n + m ];
+    if (transA == CblasNoTrans) {
+        if (transB == CblasNoTrans) {
+            for (n = 0; n < N; n++) {
+                if (beta != 1.) {
+                    for (m = 0; m < M; m++) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
                     }
                 }
-                for( k=0; k<K; k++ ) {
-                    for( m=0; m<M; m++ ) {
-                        C[ ldc * n + m ] += alpha * A[ lda * k + m ] * B[ ldb * n + k ];
+                for (k = 0; k < K; k++) {
+                    for (m = 0; m < M; m++) {
+                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * n + k];
+                    }
+                }
+            }
+        } else {
+            for (m = 0; m < M; m++) {
+                for (n = 0; n < N; n++) {
+                    if (beta != 1.) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
+                    }
+                    for (k = 0; k < K; k++) {
+                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * k + n];
                     }
                 }
             }
         }
-        else {
-            for( m=0; m<M; m++ ) {
-                for( n=0; n<N; n++ ) {
-                    if ( beta != 1. ) {
-                        C[ ldc * n + m ] = beta * C[ ldc * n + m ];
+    } else {
+        if (transB == CblasNoTrans) {
+            for (m = 0; m < M; m++) {
+                for (n = 0; n < N; n++) {
+                    if (beta != 1.) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
                     }
-                    for( k=0; k<K; k++ ) {
-                        C[ ldc * n + m ] += alpha * A[ lda * k + m ] * B[ ldb * k + n ];
-                    }
-                }
-            }
-        }
-    }
-    else {
-        if ( transB == CblasNoTrans ) {
-            for( m=0; m<M; m++ ) {
-                for( n=0; n<N; n++ ) {
-                    if ( beta != 1. ) {
-                        C[ ldc * n + m ] = beta * C[ ldc * n + m ];
-                    }
-                    for( k=0; k<K; k++ ) {
-                        C[ ldc * n + m ] += alpha * A[ lda * m + k ] * B[ ldb * n + k ];
+                    for (k = 0; k < K; k++) {
+                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * n + k];
                     }
                 }
             }
-        }
-        else {
-            for( m=0; m<M; m++ ) {
-                for( n=0; n<N; n++ ) {
-                    if ( beta != 1. ) {
-                        C[ ldc * n + m ] = beta * C[ ldc * n + m ];
+        } else {
+            for (m = 0; m < M; m++) {
+                for (n = 0; n < N; n++) {
+                    if (beta != 1.) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
                     }
-                    for( k=0; k<K; k++ ) {
-                        C[ ldc * n + m ] += alpha * A[ lda * m + k ] * B[ ldb * k + n ];
+                    for (k = 0; k < K; k++) {
+                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * k + n];
                     }
                 }
             }
         }
     }
 
+    affiche(M, N, C, ldc, stdout);
     return ALGONUM_SUCCESS;
 }
 
-/* To make sure we use the right prototype */
-static dgemm_fct_t valid_dgemm_seq __attribute__ ((unused)) = dgemm_seq;
+int dgemm_seq_kij(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha,
+                  const double *A, const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
+    int m, n, k;
 
-/* Declare the variable that will store the information about this version */
-fct_list_t fct_dgemm_seq;
+    if (transA == CblasNoTrans) {
+        if (transB == CblasNoTrans) {
+            if (beta != 1.) {
+                for (m = 0; m < M; m++) {
+                    for (n = 0; n < N; n++) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
+                    }
+                }
+            }
+            for (k = 0; k < K; k++) {
+                for (m = 0; m < M; m++) {
+                    for (n = 0; n < N; n++) {
+                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * n + k];
+                    }
+                }   
+            }
+        } else {
+            if (beta != 1.) {
+                for (m = 0; m < M; m++) {
+                    for (n = 0; n < N; n++) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
+                    }
+                }
+            }
+            for (k = 0; k < K; k++) {
+                for (m = 0; m < M; m++) {
+                    for (n = 0; n < N; n++) {
+                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * k + n];
+                    }
+                }
+            }
+        }
+    } else {
+        if (transB == CblasNoTrans) {
+            if (beta != 1.) {
+                for (m = 0; m < M; m++) {
+                    for (n = 0; n < N; n++) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
+                    }
+                }
+            }
+            for (k = 0; k < K; k++) {
+                for (m = 0; m < M; m++) {
+                    for (n = 0; n < N; n++) {
+                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * n + k];
+                    }
+                }
+            }
+        } else {
+            if (beta != 1.) {
+                for (m = 0; m < M; m++) {
+                    for (n = 0; n < N; n++) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
+                    }
+                }
+            }
+            for (k = 0; k < K; k++) {
+                for (m = 0; m < M; m++) {
+                    for (n = 0; n < N; n++) {
+                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * k + n];
+                    }
+                }
+            }
+        }
+    }
+
+    affiche(M, N, C, ldc, stdout);
+    return ALGONUM_SUCCESS;
+}
+
+int dgemm_seq_ijk(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha,
+                  const double *A, const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
+    int m, n, k;
+
+    if (transA == CblasNoTrans) {
+        if (transB == CblasNoTrans) {
+            for (m = 0; m < M; m++) {
+                for (n = 0; n < N; n++) {
+                    if (beta != 1.) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
+                    }
+                    for (k = 0; k < K; k++) {
+                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * n + k];
+                    }
+                }
+            }
+        } else {
+            for (m = 0; m < M; m++) {
+                for (n = 0; n < N; n++) {
+                    if (beta != 1.) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
+                    }
+                    for (k = 0; k < K; k++) {
+                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * k + n];
+                    }
+                }
+            }
+        }
+    } else {
+        if (transB == CblasNoTrans) {
+            for (m = 0; m < M; m++) {
+                for (n = 0; n < N; n++) {
+                    if (beta != 1.) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
+                    }
+                    for (k = 0; k < K; k++) {
+                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * n + k];
+                    }
+                }
+            }
+        } else {
+            for (m = 0; m < M; m++) {
+                for (n = 0; n < N; n++) {
+                    if (beta != 1.) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
+                    }
+                    for (k = 0; k < K; k++) {
+                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * k + n];
+                    }
+                }
+            }
+        }
+    }
+
+    affiche(M, N, C, ldc, stdout);
+    return ALGONUM_SUCCESS;
+}
+
+int dgemm_seq_jik(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha,
+                  const double *A, const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
+    int m, n, k;
+
+    if (transA == CblasNoTrans) {
+        if (transB == CblasNoTrans) {
+            for (n = 0; n < N; n++) {
+                for (m = 0; m < M; m++) {
+                    if (beta != 1.) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
+                    }
+                    for (k = 0; k < K; k++) {
+                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * n + k];
+                    }
+                }
+            }
+        } else {
+            for (n = 0; n < N; n++) {
+                for (m = 0; m < M; m++) {
+                    if (beta != 1.) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
+                    }
+                    for (k = 0; k < K; k++) {
+                        C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * k + n];
+                    }
+                }
+            }
+        }
+    } else {
+        if (transB == CblasNoTrans) {
+            for (n = 0; n < N; n++) {
+                for (m = 0; m < M; m++) {
+                    if (beta != 1.) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
+                    }
+                    for (k = 0; k < K; k++) {
+                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * n + k];
+                    }
+                }
+            }
+        } else {
+            for (n = 0; n < N; n++) {
+                for (m = 0; m < M; m++) {
+                    if (beta != 1.) {
+                        C[ldc * n + m] = beta * C[ldc * n + m];
+                    }
+                    for (k = 0; k < K; k++) {
+                        C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * k + n];
+                    }
+                }
+            }
+        }
+    }
+
+    affiche(M, N, C, ldc, stdout);
+    return ALGONUM_SUCCESS;
+}
 
 /**
- * @brief Registration function
+ * @brief Registers a sequential DGEMM variant.
+ *
+ * Generates a descriptor and a constructor that initializes and registers
+ * the specified DGEMM variant.
+ *
+ * @param suffix       Suffix identifying the variant.
+ * @param func         Function implementing the DGEMM variant.
+ * @param display_name Name used to identify the variant.
  */
-void dgemm_seq_init( void ) __attribute__( ( constructor ) );
-void
-dgemm_seq_init( void )
-{
-    fct_dgemm_seq.mpi    = 0;
-    fct_dgemm_seq.tiled  = 0;
-    fct_dgemm_seq.starpu = 0;
-    fct_dgemm_seq.name   = "seq";
-    fct_dgemm_seq.helper = "Sequential version of DGEMM";
-    fct_dgemm_seq.fctptr = dgemm_seq;
-    fct_dgemm_seq.next   = NULL;
+#define REGISTER_DGEMM_VARIANT(suffix, func, display_name)                                                                                                     \
+    static dgemm_fct_t valid_dgemm_##suffix __attribute__((unused)) = func;                                                                                    \
+                                                                                                                                                               \
+    fct_list_t fct_dgemm_##suffix;                                                                                                                             \
+                                                                                                                                                               \
+    static void dgemm_init_##suffix(void) __attribute__((constructor));                                                                                        \
+                                                                                                                                                               \
+    static void dgemm_init_##suffix(void) {                                                                                                                    \
+        fct_dgemm_##suffix.mpi = 0;                                                                                                                            \
+        fct_dgemm_##suffix.tiled = 0;                                                                                                                          \
+        fct_dgemm_##suffix.starpu = 0;                                                                                                                         \
+        fct_dgemm_##suffix.name = display_name;                                                                                                                \
+        fct_dgemm_##suffix.helper = "Sequential version of DGEMM";                                                                                             \
+        fct_dgemm_##suffix.fctptr = func;                                                                                                                      \
+        fct_dgemm_##suffix.next = NULL;                                                                                                                        \
+                                                                                                                                                               \
+        register_fct(&fct_dgemm_##suffix, ALGO_GEMM);                                                                                                          \
+                                                                                                                                                               \
+        dgemm_seq_block_size = myblas_getenv_value_int("BLOCKSIZE", 32);                                                                                       \
+    }
 
-    register_fct( &fct_dgemm_seq, ALGO_GEMM );
-
-    /* Read the value of dgemm_block_size */
-    dgemm_seq_block_size = myblas_getenv_value_int( "BLOCKSIZE", 32 );
-}
+REGISTER_DGEMM_VARIANT(seq, dgemm_seq, "seq")
+REGISTER_DGEMM_VARIANT(seq_kij, dgemm_seq_kij, "seq_kij")
+REGISTER_DGEMM_VARIANT(seq_ijk, dgemm_seq_ijk, "seq_ijk")
+REGISTER_DGEMM_VARIANT(seq_jik, dgemm_seq_jik, "seq_jik")

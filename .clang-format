@@ -1,0 +1,14 @@
+BasedOnStyle: LLVM
+ColumnLimit: 160
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+
+BreakBeforeBraces: Attach
+PointerAlignment: Right
+IndentCaseLabels: true
+SortIncludes: true
+
+BinPackArguments: false
+
+# clang-format -i chemin/vers/ton_fichier.c
