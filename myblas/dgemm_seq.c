@@ -33,6 +33,22 @@ static int dgemm_seq_block_size = -1;
         }                                                                                                                                                      \
     }
 
+#define DGEMM_IKJ(DIMA1, DIMA2, DIMB1, DIMB2)                                                                                                                  \
+    {                                                                                                                                                          \
+        for (m = 0; m < M; m++) {                                                                                                                              \
+            for (n = 0; n < N; n++) {                                                                                                                          \
+                if (beta != 1.) {                                                                                                                              \
+                    C[ldc * n + m] = beta * C[ldc * n + m];                                                                                                    \
+                }                                                                                                                                              \
+            }                                                                                                                                                  \
+            for (k = 0; k < K; k++) {                                                                                                                          \
+                for (n = 0; n < N; n++) {                                                                                                                      \
+                    C[ldc * n + m] += alpha * A[lda * (DIMA1) + (DIMA2)] * B[ldb * (DIMB1) + (DIMB2)];                                                         \
+                }                                                                                                                                              \
+            }                                                                                                                                                  \
+        }                                                                                                                                                      \
+    }
+
 #define DGEMM_KIJ(DIMA1, DIMA2, DIMB1, DIMB2)                                                                                                                  \
     {                                                                                                                                                          \
         if (beta != 1.) {                                                                                                                                      \
@@ -45,6 +61,24 @@ static int dgemm_seq_block_size = -1;
         for (k = 0; k < K; k++) {                                                                                                                              \
             for (m = 0; m < M; m++) {                                                                                                                          \
                 for (n = 0; n < N; n++) {                                                                                                                      \
+                    C[ldc * n + m] += alpha * A[lda * (DIMA1) + (DIMA2)] * B[ldb * (DIMB1) + (DIMB2)];                                                         \
+                }                                                                                                                                              \
+            }                                                                                                                                                  \
+        }                                                                                                                                                      \
+    }
+
+#define DGEMM_KJI(DIMA1, DIMA2, DIMB1, DIMB2)                                                                                                                  \
+    {                                                                                                                                                          \
+        if (beta != 1.) {                                                                                                                                      \
+            for (m = 0; m < M; m++) {                                                                                                                          \
+                for (n = 0; n < N; n++) {                                                                                                                      \
+                    C[ldc * n + m] = beta * C[ldc * n + m];                                                                                                    \
+                }                                                                                                                                              \
+            }                                                                                                                                                  \
+        }                                                                                                                                                      \
+        for (k = 0; k < K; k++) {                                                                                                                              \
+            for (n = 0; n < N; n++) {                                                                                                                          \
+                for (m = 0; m < M; m++) {                                                                                                                      \
                     C[ldc * n + m] += alpha * A[lda * (DIMA1) + (DIMA2)] * B[ldb * (DIMB1) + (DIMB2)];                                                         \
                 }                                                                                                                                              \
             }                                                                                                                                                  \
@@ -137,8 +171,10 @@ int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE trans
     return ALGONUM_SUCCESS;
 }
 
-GENERATE_DGEMM_VARIANT(kij, DGEMM_KIJ);
 GENERATE_DGEMM_VARIANT(ijk, DGEMM_IJK)
+GENERATE_DGEMM_VARIANT(ikj, DGEMM_IKJ)
+GENERATE_DGEMM_VARIANT(kij, DGEMM_KIJ);
+GENERATE_DGEMM_VARIANT(kji, DGEMM_KJI);
 GENERATE_DGEMM_VARIANT(jik, DGEMM_JIK)
 GENERATE_DGEMM_VARIANT(jki, DGEMM_JKI)
 
@@ -174,7 +210,9 @@ GENERATE_DGEMM_VARIANT(jki, DGEMM_JKI)
     }
 
 REGISTER_DGEMM_VARIANT(seq, dgemm_seq, "seq")
-REGISTER_DGEMM_VARIANT(seq_kij, dgemm_seq_kij, "seq_kij")
 REGISTER_DGEMM_VARIANT(seq_ijk, dgemm_seq_ijk, "seq_ijk")
+REGISTER_DGEMM_VARIANT(seq_ikj, dgemm_seq_ikj, "seq_ikj")
+REGISTER_DGEMM_VARIANT(seq_kij, dgemm_seq_kij, "seq_kij")
+REGISTER_DGEMM_VARIANT(seq_kji, dgemm_seq_kji, "seq_kji")
 REGISTER_DGEMM_VARIANT(seq_jik, dgemm_seq_jik, "seq_jik")
 REGISTER_DGEMM_VARIANT(seq_jki, dgemm_seq_jki, "seq_jki")
