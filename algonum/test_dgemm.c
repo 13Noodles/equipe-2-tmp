@@ -58,117 +58,116 @@
  * @retval 1, on failure
  *
  */
-int
-testone_dgemm( dgemm_fct_t     dgemm,
-               CBLAS_TRANSPOSE transA,
-               CBLAS_TRANSPOSE transB,
-               int M, int N, int K, int check )
-{
-    int     Am, An, Bm, Bn;
-    int     rc = 0;
+int testone_dgemm(dgemm_fct_t dgemm, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, int M, int N, int K, int check) {
+    int Am, An, Bm, Bn;
+    int rc = 0;
     double *A, *B, *C;
-    int     lda, ldb, ldc;
-    double  alpha, beta;
-    int     seedA = random();
-    int     seedB = random();
-    int     seedC = random();
-    perf_t  start, stop;
+    int lda, ldb, ldc;
+    double alpha, beta;
+    int seedA = random();
+    int seedB = random();
+    int seedC = random();
+    perf_t start, stop;
 
     double gflops;
-    double flops = flops_dgemm( M, N, K );
+    double flops = flops_dgemm(M, N, K);
 
     /* Compute the dimension of A and B */
-    if ( transA == CblasNoTrans ) {
+    if (transA == CblasNoTrans) {
         Am = M;
         An = K;
-    }
-    else {
+    } else {
         Am = K;
         An = M;
     }
-    lda = max( Am, 1 );
+    lda = max(Am, 1);
 
-    if ( transB == CblasNoTrans ) {
+    if (transB == CblasNoTrans) {
         Bm = K;
         Bn = N;
-    }
-    else {
+    } else {
         Bm = N;
         Bn = K;
     }
-    ldb = max( Bm, 1 );
-    ldc = max( M, 1 );
+    ldb = max(Bm, 1);
+    ldc = max(M, 1);
 
     /* Initialize alpha and beta */
-    CORE_dplrnt( 0, 1, 1, &alpha, lda, 1, 0, 0, random() );
-    CORE_dplrnt( 0, 1, 1, &beta,  ldb, 1, 0, 0, random() );
+    CORE_dplrnt(0, 1, 1, &alpha, lda, 1, 0, 0, random());
+    CORE_dplrnt(0, 1, 1, &beta, ldb, 1, 0, 0, random());
 
     /* Allocate A, B, and C */
-    A = malloc( lda * An * sizeof(double) );
-    B = malloc( ldb * Bn * sizeof(double) );
-    C = malloc( ldc * N  * sizeof(double) );
+    A = malloc(lda * An * sizeof(double));
+    B = malloc(ldb * Bn * sizeof(double));
+    C = malloc(ldc * N * sizeof(double));
 
     /* Fill the matrices with random values */
-    CORE_dplrnt( 0, Am, An, A, lda, Am, 0, 0, seedA );
-    CORE_dplrnt( 0, Bm, Bn, B, ldb, An, 0, 0, seedB );
-    CORE_dplrnt( 0, M,  N,  C, ldc, M,  0, 0, seedC );
+    CORE_dplrnt(0, Am, An, A, lda, Am, 0, 0, seedA);
+    CORE_dplrnt(0, Bm, Bn, B, ldb, An, 0, 0, seedB);
+    CORE_dplrnt(0, M, N, C, ldc, M, 0, 0, seedC);
 
     /* Calculate the product */
-    perf( &start );
-    rc = dgemm( CblasColMajor, transA, transB, M, N, K,
-                alpha, A, lda, B, ldb,
-                beta, C, ldc );
-    perf( &stop );
+    perf(&start);
+    rc = dgemm(CblasColMajor, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+    perf(&stop);
 
-    if ( rc == ALGONUM_NOT_IMPLEMENTED ) {
-        printf(  "tA=%s tB=%s M= %4d N= %4d K= %4d: " ALGONUM_COLOR_ORANGE "Not supported or not implemented\n" ALGONUM_COLOR_RESET,
-                 (transA == CblasNoTrans) ? "NoTrans" : "Trans",
-                 (transB == CblasNoTrans) ? "NoTrans" : "Trans",
-                 M, N, K );
+    if (rc == ALGONUM_NOT_IMPLEMENTED) {
+        printf("tA=%s tB=%s M= %4d N= %4d K= %4d: " ALGONUM_COLOR_ORANGE "Not supported or not implemented\n" ALGONUM_COLOR_RESET,
+               (transA == CblasNoTrans) ? "NoTrans" : "Trans",
+               (transB == CblasNoTrans) ? "NoTrans" : "Trans",
+               M,
+               N,
+               K);
         return rc;
     }
 
-    perf_diff( &start, &stop );
-    if ( flops > 0. ) {
-        gflops = perf_gflops( &stop, flops );
-    }
-    else {
+    perf_diff(&start, &stop);
+    if (flops > 0.) {
+        gflops = perf_gflops(&stop, flops);
+    } else {
         gflops = 0.;
     }
 
     /* Check the solution */
-    if ( check ) {
-        double *Cinit = malloc( ldc * N  * sizeof(double) );
-        CORE_dplrnt( 0, M, N, Cinit, ldc, M, 0, 0, seedC );
+    if (check) {
+        double *Cinit = malloc(ldc * N * sizeof(double));
+        CORE_dplrnt(0, M, N, Cinit, ldc, M, 0, 0, seedC);
 
-        rc = check_dgemm( transA, transB, M, N, K,
-                          alpha, A, lda, B, ldb,
-                          beta, Cinit, C, ldc );
+        rc = check_dgemm(transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, Cinit, C, ldc);
 
-        if ( rc == ALGONUM_SUCCESS) {
-            printf( "tA=%s tB=%s M= %4d N= %4d K= %4d alpha= %e beta= %e: %le GFlop/s: " ALGONUM_COLOR_GREEN "SUCCESS\n" ALGONUM_COLOR_RESET,
-                    (transA == CblasNoTrans) ? "NoTrans" : "Trans",
-                    (transB == CblasNoTrans) ? "NoTrans" : "Trans", M, N, K, alpha,
-                    beta, gflops);
+        if (rc == ALGONUM_SUCCESS) {
+            printf("tA=%s tB=%s M= %4d N= %4d K= %4d alpha= %e beta= %e: %le GFlop/s: " ALGONUM_COLOR_GREEN "SUCCESS\n" ALGONUM_COLOR_RESET,
+                   (transA == CblasNoTrans) ? "NoTrans" : "Trans",
+                   (transB == CblasNoTrans) ? "NoTrans" : "Trans",
+                   M,
+                   N,
+                   K,
+                   alpha,
+                   beta,
+                   gflops);
         } else {
-            printf( "tA=%s tB=%s M= %4d N= %4d K= %4d alpha= %e beta= %e: %le GFlop/s: " ALGONUM_COLOR_RED
-                    "FAIL\n" ALGONUM_COLOR_RESET,
-                    (transA == CblasNoTrans) ? "NoTrans" : "Trans",
-                    (transB == CblasNoTrans) ? "NoTrans" : "Trans", M, N, K, alpha,
-                    beta, gflops );
+            printf("tA=%s tB=%s M= %4d N= %4d K= %4d alpha= %e beta= %e: %le GFlop/s: " ALGONUM_COLOR_RED "FAIL\n" ALGONUM_COLOR_RESET,
+                   (transA == CblasNoTrans) ? "NoTrans" : "Trans",
+                   (transB == CblasNoTrans) ? "NoTrans" : "Trans",
+                   M,
+                   N,
+                   K,
+                   alpha,
+                   beta,
+                   gflops);
         }
-        free( Cinit );
-    }
-    else {
-        printf( "tA=%s tB=%s M= %4d N= %4d K= %4d: %le GFlop/s\n",
-                (transA == CblasNoTrans) ? "NoTrans" : "Trans",
-                (transB == CblasNoTrans) ? "NoTrans" : "Trans",
-                M, N, K, gflops );
+        free(Cinit);
+    } else {
+        // printf( "tA=%s tB=%s M= %4d N= %4d K= %4d: %le GFlop/s\n",
+        //         (transA == CblasNoTrans) ? "NoTrans" : "Trans",
+        //         (transB == CblasNoTrans) ? "NoTrans" : "Trans",
+        //         M, N, K, gflops );
+        printf("%d,%d,%d,%le\n", M, N, K, gflops);
     }
 
-    free( A );
-    free( B );
-    free( C );
+    free(A);
+    free(B);
+    free(C);
 
     return rc;
 }
@@ -183,16 +182,14 @@ testone_dgemm( dgemm_fct_t     dgemm,
  * @retval The number of failures otherwise.
  *
  */
-int
-testall_dgemm( dgemm_fct_t dgemm )
-{
-    int all_M[] = { 0, 5, 8, 17, 57 };
-    int all_N[] = { 0, 3, 5, 17, 64 };
-    int all_K[] = { 0, 1, 8, 24, 47 };
+int testall_dgemm(dgemm_fct_t dgemm) {
+    int all_M[] = {0, 5, 8, 17, 57};
+    int all_N[] = {0, 3, 5, 17, 64};
+    int all_K[] = {0, 1, 8, 24, 47};
 
-    int nb_M = sizeof( all_M ) / sizeof( int );
-    int nb_N = sizeof( all_N ) / sizeof( int );
-    int nb_K = sizeof( all_K ) / sizeof( int );
+    int nb_M = sizeof(all_M) / sizeof(int);
+    int nb_N = sizeof(all_N) / sizeof(int);
+    int nb_K = sizeof(all_K) / sizeof(int);
 
     int rc;
     int im, in, ik, m, n, k;
@@ -202,43 +199,41 @@ testall_dgemm( dgemm_fct_t dgemm )
     int nbtests = 4 * nb_M * nb_N * nb_K;
     CBLAS_TRANSPOSE tA, tB;
 
-    for ( tA = CblasNoTrans; tA <= CblasTrans; tA ++ ) {
-        for ( tB = CblasNoTrans; tB <= CblasTrans; tB ++ ) {
-            for( im = 0; im < nb_M; im ++ ) {
+    for (tA = CblasNoTrans; tA <= CblasTrans; tA++) {
+        for (tB = CblasNoTrans; tB <= CblasTrans; tB++) {
+            for (im = 0; im < nb_M; im++) {
                 m = all_M[im];
-                for( in = 0; in < nb_N; in ++ ) {
+                for (in = 0; in < nb_N; in++) {
                     n = all_N[in];
-                    for( ik = 0; ik < nb_K; ik ++ ) {
+                    for (ik = 0; ik < nb_K; ik++) {
                         k = all_K[ik];
 
-                        rc = testone_dgemm( dgemm, tA, tB, m, n, k, 1 );
+                        rc = testone_dgemm(dgemm, tA, tB, m, n, k, 1);
                         if (rc == ALGONUM_FAIL) {
                             nbfailed++;
                         } else if (rc == ALGONUM_NOT_IMPLEMENTED) {
                             nbnotimplemented++;
                         }
                         nbpassed++;
-                        fprintf( stdout, "Test %4d / %4d\n", nbpassed, nbtests );
+                        fprintf(stdout, "Test %4d / %4d\n", nbpassed, nbtests);
                     }
                 }
             }
         }
     }
 
-    if ( nbnotimplemented > 0 ) {
-        printf( ALGONUM_COLOR_ORANGE "\n Warning: %4d tests out of %d could not be assessed due to non implemented variants\n" ALGONUM_COLOR_RESET, nbnotimplemented, nbtests );
+    if (nbnotimplemented > 0) {
+        printf(ALGONUM_COLOR_ORANGE "\n Warning: %4d tests out of %d could not be assessed due to non implemented variants\n" ALGONUM_COLOR_RESET,
+               nbnotimplemented,
+               nbtests);
+    } else {
+        printf("\nAll tested variants were implemented\n");
     }
-    else {
-        printf( "\nAll tested variants were implemented\n" );
-    }
-    if ( nbfailed > 0 ) {
-        printf( ALGONUM_COLOR_RED "\n %4d tests failed out of %d\n" ALGONUM_COLOR_RESET,
-                nbfailed, nbtests - nbnotimplemented );
-    }
-    else {
-        if ( nbtests != nbnotimplemented ) {
-            printf( ALGONUM_COLOR_GREEN "\n Congratulations all %4d tests succeeded\n" ALGONUM_COLOR_RESET,
-                    nbtests - nbnotimplemented );
+    if (nbfailed > 0) {
+        printf(ALGONUM_COLOR_RED "\n %4d tests failed out of %d\n" ALGONUM_COLOR_RESET, nbfailed, nbtests - nbnotimplemented);
+    } else {
+        if (nbtests != nbnotimplemented) {
+            printf(ALGONUM_COLOR_GREEN "\n Congratulations all %4d tests succeeded\n" ALGONUM_COLOR_RESET, nbtests - nbnotimplemented);
         }
     }
     return nbfailed;
@@ -287,101 +282,97 @@ testall_dgemm( dgemm_fct_t dgemm )
  * @retval 1, on failure
  *
  */
-int
-testwarm_dgemm( dgemm_fct_t     dgemm,
-                CBLAS_TRANSPOSE transA,
-                CBLAS_TRANSPOSE transB,
-                int M, int N, int K )
-{
-    int     Am, An, Bm, Bn, i;
-    int     rc = 0;
+int testwarm_dgemm(dgemm_fct_t dgemm, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, int M, int N, int K) {
+    int Am, An, Bm, Bn, i;
+    int rc = 0;
     double *A, *B, *C;
-    int     lda, ldb, ldc;
-    double  alpha, beta;
-    int     seedA = random();
-    int     seedB = random();
-    int     seedC = random();
+    int lda, ldb, ldc;
+    double alpha, beta;
+    int seedA = random();
+    int seedB = random();
+    int seedC = random();
     int64_t nbiter;
-    perf_t  start, stop;
+    perf_t start, stop;
 
     double gflops;
-    double flops = flops_dgemm( M, N, K );
+    double flops = flops_dgemm(M, N, K);
 
     /* Compute the dimension of A and B */
-    if ( transA == CblasNoTrans ) {
+    if (transA == CblasNoTrans) {
         Am = M;
         An = K;
-    }
-    else {
+    } else {
         Am = K;
         An = M;
     }
-    lda = max( Am, 1 );
+    lda = max(Am, 1);
 
-    if ( transB == CblasNoTrans ) {
+    if (transB == CblasNoTrans) {
         Bm = K;
         Bn = N;
-    }
-    else {
+    } else {
         Bm = N;
         Bn = K;
     }
-    ldb = max( Bm, 1 );
-    ldc = max( M, 1 );
+    ldb = max(Bm, 1);
+    ldc = max(M, 1);
 
     /* Initialize alpha and beta */
     alpha = 0.5 / (double)K;
-    beta  = 1.;
+    beta = 1.;
 
     /* Allocate A, B, and C */
-    A = malloc( lda * An * sizeof(double) );
-    B = malloc( ldb * Bn * sizeof(double) );
-    C = malloc( ldc * N  * sizeof(double) );
+    A = malloc(lda * An * sizeof(double));
+    B = malloc(ldb * Bn * sizeof(double));
+    C = malloc(ldc * N * sizeof(double));
 
     /* Fill the matrices with random values */
-    CORE_dplrnt( 0, Am, An, A, lda, Am, 0, 0, seedA );
-    CORE_dplrnt( 0, Bm, Bn, B, ldb, An, 0, 0, seedB );
-    CORE_dplrnt( 0, M,  N,  C, ldc, M,  0, 0, seedC );
+    CORE_dplrnt(0, Am, An, A, lda, Am, 0, 0, seedA);
+    CORE_dplrnt(0, Bm, Bn, B, ldb, An, 0, 0, seedB);
+    CORE_dplrnt(0, M, N, C, ldc, M, 0, 0, seedC);
 
     /* Estimate the number of iteration to get a 2 seconds run @ 10GFLop/s */
-    nbiter = ( 2. / flops ) * 1e10;
-    nbiter = my_imin( 1000000, nbiter );
-    nbiter = my_imax( 3, nbiter );
+    nbiter = (2. / flops) * 1e10;
+    nbiter = my_imin(1000000, nbiter);
+    nbiter = my_imax(3, nbiter);
 
     /* Calculate the product */
-    perf( &start );
-    for( i=0; i<nbiter; i++ ) {
-        rc += dgemm( CblasColMajor, transA, transB, M, N, K,
-                     alpha, A, lda, B, ldb,
-                     beta, C, ldc );
+    perf(&start);
+    for (i = 0; i < nbiter; i++) {
+        rc += dgemm(CblasColMajor, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
     }
-    perf( &stop );
+    perf(&stop);
 
-    if ( rc ) {
-        fprintf( stderr,
-                 "tA=%s tB=%s M= %4d N= %4d K= %4d: Not Supported or not implemented\n",
-                 (transA == CblasNoTrans) ? "NoTrans" : "Trans",
-                 (transB == CblasNoTrans) ? "NoTrans" : "Trans",
-                 M, N, K );
+    if (rc) {
+        fprintf(stderr,
+                "tA=%s tB=%s M= %4d N= %4d K= %4d: Not Supported or not implemented\n",
+                (transA == CblasNoTrans) ? "NoTrans" : "Trans",
+                (transB == CblasNoTrans) ? "NoTrans" : "Trans",
+                M,
+                N,
+                K);
         return rc;
     }
 
-    perf_diff( &start, &stop );
-    if ( flops > 0. ) {
-        gflops = perf_gflops( &stop, flops * nbiter );
-    }
-    else {
+    perf_diff(&start, &stop);
+    if (flops > 0.) {
+        gflops = perf_gflops(&stop, flops * nbiter);
+    } else {
         gflops = 0.;
     }
 
-    printf( "tA=%s tB=%s M= %4d N= %4d K= %4d: %le GFlop/s (%7ld iterations)\n",
-            (transA == CblasNoTrans) ? "NoTrans" : "Trans",
-            (transB == CblasNoTrans) ? "NoTrans" : "Trans",
-            M, N, K, gflops, nbiter );
+    printf("tA=%s tB=%s M= %4d N= %4d K= %4d: %le GFlop/s (%7ld iterations)\n",
+           (transA == CblasNoTrans) ? "NoTrans" : "Trans",
+           (transB == CblasNoTrans) ? "NoTrans" : "Trans",
+           M,
+           N,
+           K,
+           gflops,
+           nbiter);
 
-    free( A );
-    free( B );
-    free( C );
+    free(A);
+    free(B);
+    free(C);
 
     return rc;
 }
