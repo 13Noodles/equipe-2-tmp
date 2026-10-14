@@ -11,7 +11,7 @@ mkdir -p $result_path
 
 N=$N_start
 
-variants=("seq_ijk" "seq_ikj" "seq_jik" "seq_jki" "seq_kij" "seq_kji" "vendor")
+variants=("seq" "seq_ijk" "seq_ikj" "seq_jik" "seq_jki" "seq_kij" "seq_kji" "vendor")
 
 echo "variant,iteration,transid,M,N,K,GFLOPS" > "$result_path/${filename_end}"
 # transid = 0 -> no transposition
