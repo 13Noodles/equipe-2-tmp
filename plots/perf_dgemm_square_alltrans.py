@@ -2,7 +2,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import os
 
-df_raw = pd.read_csv("../results/dgemm_seq_square_alltrans_100_1000_100.csv")
+df_raw = pd.read_csv("../results/dgemm_seq_square_alltrans_100_10000_100.csv")
 df = pd.DataFrame(None, None, ["variant", "transid", "M", "GFLOPS_median", "GFLOPS_std"])
 
 exclusion_list = ["vendor"]
@@ -20,7 +20,7 @@ for transid in df["transid"].unique():
     plt.subplot(2, 2, transid + 1)
     for variant in df["variant"].unique():
         df_filtered = df[(df["variant"] == variant) & (df["transid"] == transid)]
-        plt.errorbar(df_filtered["M"], df_filtered["GFLOPS_median"], marker="o", yerr=df_filtered["GFLOPS_std"], label=variant)
+        plt.errorbar(df_filtered["M"], df_filtered["GFLOPS_median"], marker="o", yerr=df_filtered["GFLOPS_std"], label=variant, capsize=3)
 
     plt.legend()
     if (transid in (2, 3)):
