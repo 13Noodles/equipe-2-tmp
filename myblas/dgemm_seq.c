@@ -149,34 +149,44 @@ static int dgemm_seq_block_size = -1;
         return ALGONUM_SUCCESS;                                                                                                                                \
     }
 
+GENERATE_DGEMM_VARIANT(ijk, DGEMM_IJK)
+GENERATE_DGEMM_VARIANT(ikj, DGEMM_IKJ)
+GENERATE_DGEMM_VARIANT(kij, DGEMM_KIJ)
+GENERATE_DGEMM_VARIANT(kji, DGEMM_KJI)
+GENERATE_DGEMM_VARIANT(jik, DGEMM_JIK)
+GENERATE_DGEMM_VARIANT(jki, DGEMM_JKI)
+
+// The functions are called instead of the macros because some weird shit seems happends with the optimimzations and loop reordering
+// The same thing happens if the specialized functions (defined with GENERATE_DGEMM_VARIANT) are inlined
 int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha, const double *A,
               const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
     int m, n, k;
 
+    if (layout == CblasRowMajor) {
+        return ALGONUM_NOT_IMPLEMENTED;
+    }
+
     if (transA == CblasNoTrans) {
         if (transB == CblasNoTrans) {
-            DGEMM_JKI(k, m, n, k)
+            dgemm_seq_jki(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+            // DGEMM_JKI(k, m, n, k)
         } else {
-            DGEMM_IJK(k, m, k, n)
+            dgemm_seq_jki(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+            // DGEMM_JKI(k, m, k, n)
         }
     } else {
         if (transB == CblasNoTrans) {
-            DGEMM_IJK(m, k, n, k)
+            dgemm_seq_kji(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+            // DGEMM_KJI(m, k, n, k)
         } else {
-            DGEMM_IJK(m, k, k, n)
+            dgemm_seq_kji(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+            // DGEMM_KJI(m, k, k, n)
         }
     }
 
     // affiche(M, N, C, ldc, stdout);
     return ALGONUM_SUCCESS;
 }
-
-GENERATE_DGEMM_VARIANT(ijk, DGEMM_IJK)
-GENERATE_DGEMM_VARIANT(ikj, DGEMM_IKJ)
-GENERATE_DGEMM_VARIANT(kij, DGEMM_KIJ);
-GENERATE_DGEMM_VARIANT(kji, DGEMM_KJI);
-GENERATE_DGEMM_VARIANT(jik, DGEMM_JIK)
-GENERATE_DGEMM_VARIANT(jki, DGEMM_JKI)
 
 /**
  * @brief Registers a sequential DGEMM variant.

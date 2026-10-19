@@ -158,10 +158,14 @@ int testone_dgemm(dgemm_fct_t dgemm, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE tra
         }
         free(Cinit);
     } else {
-        // printf( "tA=%s tB=%s M= %4d N= %4d K= %4d: %le GFlop/s\n",
+        // fprintf(stderr,
+        //         "tA=%s tB=%s M= %4d N= %4d K= %4d: %le GFlop/s\n",
         //         (transA == CblasNoTrans) ? "NoTrans" : "Trans",
         //         (transB == CblasNoTrans) ? "NoTrans" : "Trans",
-        //         M, N, K, gflops );
+        //         M,
+        //         N,
+        //         K,
+        //         gflops);
         printf("%d,%d,%d,%le\n", M, N, K, gflops);
     }
 
