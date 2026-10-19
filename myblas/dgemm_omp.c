@@ -69,24 +69,23 @@ int dgemm_omp(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE trans
     return ALGONUM_SUCCESS;
 }
 
-/* To make sure we use the right prototype */
-static dgemm_fct_t valid_dgemm_omp __attribute__((unused)) = dgemm_omp;
+#define REGISTER_DGEMM_VARIANT(suffix, func, display_name, description)                                                                                        \
+    static dgemm_fct_t valid_dgemm_##suffix __attribute__((unused)) = func;                                                                                    \
+                                                                                                                                                               \
+    fct_list_t fct_dgemm_##suffix;                                                                                                                             \
+                                                                                                                                                               \
+    static void dgemm_init_##suffix(void) __attribute__((constructor));                                                                                        \
+                                                                                                                                                               \
+    static void dgemm_init_##suffix(void) {                                                                                                                    \
+        fct_dgemm_##suffix.mpi = 0;                                                                                                                            \
+        fct_dgemm_##suffix.tiled = 0;                                                                                                                          \
+        fct_dgemm_##suffix.starpu = 0;                                                                                                                         \
+        fct_dgemm_##suffix.name = display_name;                                                                                                                \
+        fct_dgemm_##suffix.helper = description;                                                                                                               \
+        fct_dgemm_##suffix.fctptr = func;                                                                                                                      \
+        fct_dgemm_##suffix.next = NULL;                                                                                                                        \
+                                                                                                                                                               \
+        register_fct(&fct_dgemm_##suffix, ALGO_GEMM);                                                                                                          \
+    }
 
-/* Declare the variable that will store the information about this version */
-fct_list_t fct_dgemm_omp;
-
-/**
- * @brief Registration function
- */
-void dgemm_omp_init(void) __attribute__((constructor));
-void dgemm_omp_init(void) {
-    fct_dgemm_omp.mpi = 0;
-    fct_dgemm_omp.tiled = 0;
-    fct_dgemm_omp.starpu = 0;
-    fct_dgemm_omp.name = "omp";
-    fct_dgemm_omp.helper = "Scalar OpenMP implementation of the dgemm";
-    fct_dgemm_omp.fctptr = dgemm_omp;
-    fct_dgemm_omp.next = NULL;
-
-    register_fct(&fct_dgemm_omp, ALGO_GEMM);
-}
+REGISTER_DGEMM_VARIANT(omp, dgemm_omp, "omp", "Scalar omp dgemm variant");
