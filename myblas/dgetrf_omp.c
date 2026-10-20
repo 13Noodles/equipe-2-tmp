@@ -45,8 +45,8 @@ int dgetrf_omp_tasks(CBLAS_LAYOUT layout, int M, int N, double *A, int lda) {
     int K = (M < N) ? M : N;
 
     int b = dgetrf_omp_tile_size <= 0 ? 1 : dgetrf_omp_tile_size;
-    int nb_row_blocks = M / b + ((M / b * b > 0) ? 1 : 0);
-    int nb_col_blocks = N / b + ((N / b * b > 0) ? 1 : 0);
+    int nb_row_blocks = M / b + ((M / b * b - M > 0) ? 1 : 0);
+    int nb_col_blocks = N / b + ((N / b * b - M > 0) ? 1 : 0);
     int nb_diag_blocks = (nb_col_blocks < nb_row_blocks) ? nb_col_blocks : nb_row_blocks;
 
     int task_getrf[nb_diag_blocks];
