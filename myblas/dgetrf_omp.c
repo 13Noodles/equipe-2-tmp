@@ -47,30 +47,67 @@ int dgetrf_omp_tasks(CBLAS_LAYOUT layout, int M, int N, double *A, int lda) {
     int b = dgetrf_omp_tile_size <= 0 ? 1 : dgetrf_omp_tile_size;
     int nb_row_blocks = M / b + ((M / b * b > 0) ? 1 : 0);
     int nb_col_blocks = N / b + ((N / b * b > 0) ? 1 : 0);
+    int nb_diag_blocks = (nb_col_blocks < nb_row_blocks) ? nb_col_blocks : nb_row_blocks;
 
-    int blocks[nb_row_blocks][nb_col_blocks];
+    int task_getrf[nb_diag_blocks];
+    int task_trsm[nb_row_blocks][nb_col_blocks];
+    // To handle precedence, there is one extra array and all real dependencies start at one
+    int task_gemm[nb_diag_blocks + 1][nb_row_blocks][nb_col_blocks];
 
 #pragma omp parallel
 #pragma omp single
     for (int k = 0; k < K; k += b) {
-        int blki = k / b;
-        int bk = (k + b <= K) ? b : K - k;
+        int blknum_diag = k / b;
+        int blksize_diag_i = (k + b <= M) ? b : M - k;
+        int blksize_diag_j = (k + b <= N) ? b : N - k;
 
         double *diag_ptr = A + lda * k + k;
-        double *right_ptr = diag_ptr + lda * bk;
-        double *below_ptr = diag_ptr + bk;
-        double *below_right_ptr = right_ptr + bk;
 
-#pragma omp task depend(inout : blocks[blki][blki])
-        dgetrf_seq(layout, bk, bk, diag_ptr, lda);
+#pragma omp task depend(in : task_gemm[blknum_diag][blknum_diag][blknum_diag]) depend(out : task_getrf[blknum_diag])
+        dgetrf_seq(layout, blksize_diag_i, blksize_diag_j, diag_ptr, lda);
 
-#pragma omp task depend(inout : blocks[blki][blki + 1]) depend(in : blocks[blki][blki])
-        cblas_dtrsm(layout, CblasLeft, CblasLower, CblasNoTrans, CblasUnit, bk, N - k - bk, 1.0, diag_ptr, lda, right_ptr, lda);
-#pragma omp task depend(inout : blocks[blki + 1][blki]) depend(in : blocks[blki][blki])
-        cblas_dtrsm(layout, CblasRight, CblasUpper, CblasNoTrans, CblasNonUnit, M - k - bk, bk, 1.0, diag_ptr, lda, below_ptr, lda);
+        int N_rest = N - k;
+        for (int i = blksize_diag_j; i < N_rest; i += b) {
+            int blknum_j = i / b + blknum_diag;
+            int blksize_j = (i + b <= N_rest) ? b : N_rest - i;
+#pragma omp task depend(out : task_trsm[blknum_diag][blknum_j]) depend(in : task_getrf[blknum_diag], task_gemm[blknum_diag][blknum_diag][blknum_j])
+            cblas_dtrsm(layout, CblasLeft, CblasLower, CblasNoTrans, CblasUnit, blksize_diag_i, blksize_j, 1.0, diag_ptr, lda, diag_ptr + lda * i, lda);
+        }
 
-#pragma omp task depend(out : blocks[blki + 1][blki + 1]) depend(in : blocks[blki + 1][blki], blocks[blki][blki + 1])
-        dgemm_seq(layout, CblasNoTrans, CblasNoTrans, M - k - bk, N - k - bk, bk, -1.0, below_ptr, lda, right_ptr, lda, 1.0, below_right_ptr, lda);
+        int M_rest = M - k;
+        for (int i = blksize_diag_i; i < M_rest; i += b) {
+            int blknum_i = i / b + blknum_diag;
+            int blksize_i = (i + b <= M_rest) ? b : M_rest - i;
+#pragma omp task depend(out : task_trsm[blknum_i][blknum_diag]) depend(in : task_getrf[blknum_diag], task_gemm[blknum_diag][blknum_i][blknum_diag])
+            cblas_dtrsm(layout, CblasRight, CblasUpper, CblasNoTrans, CblasNonUnit, blksize_i, blksize_diag_j, 1.0, diag_ptr, lda, diag_ptr + i, lda);
+        }
+
+        // If there are gemms, then blksize_diag_i == blksize_diag_j
+        int blksize_k = (blksize_diag_i < blksize_diag_j) ? blksize_diag_j : blksize_diag_i;
+        for (int i = blksize_k; i < M_rest; i += b) {
+            for (int j = blksize_k; j < N_rest; j += b) {
+                int blknum_i = i / b + blknum_diag;
+                int blknum_j = j / b + blknum_diag;
+                int blksize_i = (i + b <= M_rest) ? b : M_rest - i;
+                int blksize_j = (j + b <= N_rest) ? b : N_rest - j;
+#pragma omp task depend(out : task_gemm[blknum_diag + 1][blknum_i][blknum_j])                                                                                  \
+    depend(in : task_trsm[blknum_i][blknum_diag], task_trsm[blknum_diag][blknum_j], task_gemm[blknum_diag][blknum_i][blknum_j])
+                dgemm_seq(layout,
+                          CblasNoTrans,
+                          CblasNoTrans,
+                          blksize_i,
+                          blksize_j,
+                          blksize_k,
+                          -1.0,
+                          diag_ptr + i,
+                          lda,
+                          diag_ptr + lda * j,
+                          lda,
+                          1.0,
+                          diag_ptr + lda * j + i,
+                          lda);
+            }
+        }
     }
 
     return ALGONUM_SUCCESS; /* Success */
