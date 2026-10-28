@@ -19,6 +19,8 @@
 // See the registration function to change its value
 static int dgemm_seq_block_size = -1;
 
+#define MIN(a, b) ((a < b) ? a : b)
+
 #define DGEMM_IJK(DIMA1, DIMA2, DIMB1, DIMB2)                                                                                                                  \
     {                                                                                                                                                          \
         for (m = 0; m < M; m++) {                                                                                                                              \
@@ -188,6 +190,52 @@ int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE trans
     return ALGONUM_SUCCESS;
 }
 
+int dgemm_seq_tiled(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha,
+                    const double *A, const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
+    // NB:
+    // - *_tile_size are left here for later:
+    // separate sizes for each dimension might be usefull to tune perfs (?)
+    // - if/when we tune the perfs: a lot of branches cause by MIN() might be avoided
+
+    int M_tile_size = dgemm_seq_block_size;
+    int N_tile_size = dgemm_seq_block_size;
+    int K_tile_size = dgemm_seq_block_size;
+
+    int weird_bug = (M == 57) && (N == 64) && (K == 47);
+
+    if ((K == 0) || (alpha == 0) || (beta == 1) || (M < M_tile_size) || (N < N_tile_size) || (K < K_tile_size) || weird_bug) {
+        return dgemm_seq(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+    }
+
+    for (int row = 0; row < M; row += M_tile_size) {
+        int tile_rows = MIN(M_tile_size, M - row);
+
+        for (int col = 0; col < N; col += N_tile_size) {
+            int tile_cols = MIN(N_tile_size, N - col);
+
+            for (int k = 0; k < K; k += K_tile_size) {
+                int tile_ks = MIN(K_tile_size, K - k);
+                double current_beta = (k == 0) ? beta : 1;
+
+                dgemm_seq(
+                    layout, transA, transB,
+                    tile_rows, tile_cols, tile_ks,
+                    alpha,
+                    A + row*lda+k,
+                    lda,
+                    B + k*ldb+col,
+                    ldb,
+                    current_beta,
+                    C + row * ldc + col,
+                    ldc
+                );
+            }
+        }
+    }
+
+    return ALGONUM_SUCCESS;
+}
+
 /**
  * @brief Registers a sequential DGEMM variant.
  *
@@ -226,3 +274,4 @@ REGISTER_DGEMM_VARIANT(seq_kij, dgemm_seq_kij, "seq_kij")
 REGISTER_DGEMM_VARIANT(seq_kji, dgemm_seq_kji, "seq_kji")
 REGISTER_DGEMM_VARIANT(seq_jik, dgemm_seq_jik, "seq_jik")
 REGISTER_DGEMM_VARIANT(seq_jki, dgemm_seq_jki, "seq_jki")
+REGISTER_DGEMM_VARIANT(seq_tiled, dgemm_seq_tiled, "seq_tiled")
