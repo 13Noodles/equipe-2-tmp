@@ -13,12 +13,9 @@ N=$N_start
 
 # omp-tasks is not included here
 variants=("dgetf2" "bloc" "omp-rec" "vendor")
-tasks_tilesizes=(32 64)
+tasks_tilesizes=(32 64 128)
 
 echo "variant,iteration,M,N,GFLOPS" > "$result_path/${filename_end}"
-
-export OMP_NUM_THREADS=1
-export OPENBLAS_NUM_THREADS=1
 
 while [ "$N" -le "$N_end" ];
 do
