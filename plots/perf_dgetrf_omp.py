@@ -2,7 +2,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import os
 
-df_raw = pd.read_csv("../results/dgetrf_omp_square_100_1000_100_10.csv")
+df_raw = pd.read_csv("../results/dgetrf_omp_square_100_10000_100_10.csv")
 df = pd.DataFrame(None, None, ["variant", "M", "GFLOPS_median", "GFLOPS_std"])
 
 exclusion_list = ["vendor"]

@@ -13,7 +13,7 @@ N=$N_start
 
 # omp-tasks is not included here
 variants=("dgetf2" "bloc" "omp-rec" "vendor")
-tasks_tilesizes=(8 16 32 64)
+tasks_tilesizes=(32 64)
 
 echo "variant,iteration,M,N,GFLOPS" > "$result_path/${filename_end}"
 
