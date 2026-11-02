@@ -254,7 +254,7 @@ int dgemm_seq_tiled(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE
  * @param func         Function implementing the DGEMM variant.
  * @param display_name Name used to identify the variant.
  */
-#define REGISTER_DGEMM_VARIANT(suffix, func, display_name, is_tiled)                                                                                                     \
+#define REGISTER_DGEMM_VARIANT(suffix, func, display_name)                                                                                                     \
     static dgemm_fct_t valid_dgemm_##suffix __attribute__((unused)) = func;                                                                                    \
                                                                                                                                                                \
     fct_list_t fct_dgemm_##suffix;                                                                                                                             \
@@ -263,7 +263,7 @@ int dgemm_seq_tiled(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE
                                                                                                                                                                \
     static void dgemm_init_##suffix(void) {                                                                                                                    \
         fct_dgemm_##suffix.mpi = 0;                                                                                                                            \
-        fct_dgemm_##suffix.tiled = is_tiled;                                                                                                                          \
+        fct_dgemm_##suffix.tiled = 0;                                                                                                                          \
         fct_dgemm_##suffix.starpu = 0;                                                                                                                         \
         fct_dgemm_##suffix.name = display_name;                                                                                                                \
         fct_dgemm_##suffix.helper = "Sequential version of DGEMM";                                                                                             \
@@ -275,11 +275,11 @@ int dgemm_seq_tiled(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE
         dgemm_seq_block_size = myblas_getenv_value_int("BLOCKSIZE", 32);                                                                                       \
     }
 
-REGISTER_DGEMM_VARIANT(seq, dgemm_seq, "seq", 0)
-REGISTER_DGEMM_VARIANT(seq_ijk, dgemm_seq_ijk, "seq_ijk", 0)
-REGISTER_DGEMM_VARIANT(seq_ikj, dgemm_seq_ikj, "seq_ikj", 0)
-REGISTER_DGEMM_VARIANT(seq_kij, dgemm_seq_kij, "seq_kij", 0)
-REGISTER_DGEMM_VARIANT(seq_kji, dgemm_seq_kji, "seq_kji", 0)
-REGISTER_DGEMM_VARIANT(seq_jik, dgemm_seq_jik, "seq_jik", 0)
-REGISTER_DGEMM_VARIANT(seq_jki, dgemm_seq_jki, "seq_jki", 0)
-REGISTER_DGEMM_VARIANT(seq_tiled, dgemm_seq_tiled, "seq_tiled", 1)
+REGISTER_DGEMM_VARIANT(seq, dgemm_seq, "seq")
+REGISTER_DGEMM_VARIANT(seq_ijk, dgemm_seq_ijk, "seq_ijk")
+REGISTER_DGEMM_VARIANT(seq_ikj, dgemm_seq_ikj, "seq_ikj")
+REGISTER_DGEMM_VARIANT(seq_kij, dgemm_seq_kij, "seq_kij")
+REGISTER_DGEMM_VARIANT(seq_kji, dgemm_seq_kji, "seq_kji")
+REGISTER_DGEMM_VARIANT(seq_jik, dgemm_seq_jik, "seq_jik")
+REGISTER_DGEMM_VARIANT(seq_jki, dgemm_seq_jki, "seq_jki")
+REGISTER_DGEMM_VARIANT(seq_tiled, dgemm_seq_tiled, "seq_tiled")
