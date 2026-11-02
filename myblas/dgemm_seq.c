@@ -17,6 +17,7 @@
 // Exemple of ways to add additionnal parameters to your kernel
 // See the registration function to change its value
 static int dgemm_seq_block_size = -1;
+static int dgemm_avx = 0;
 
 #define MIN(a, b) ((a < b) ? a : b)
 
@@ -159,13 +160,9 @@ GENERATE_DGEMM_VARIANT(jki, DGEMM_JKI)
 
 // The functions are called instead of the macros because some weird shit seems happends with the optimimzations and loop reordering
 // The same thing happens if the specialized functions (defined with GENERATE_DGEMM_VARIANT) are inlined
-int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha, const double *A,
+int dgemm_no_vect(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha, const double *A,
               const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
     int m, n, k;
-
-    if (layout == CblasRowMajor) {
-        return ALGONUM_NOT_IMPLEMENTED;
-    }
 
     if (transA == CblasNoTrans) {
         if (transB == CblasNoTrans) {
@@ -187,6 +184,96 @@ int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE trans
 
     return ALGONUM_SUCCESS;
 }
+
+#ifdef __AVX2__
+
+#include <immintrin.h>
+
+#define NB_DOUBLE sizeof(__m256d) / sizeof(double)
+
+int dgemm_avx2(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha, const double *A,
+              const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
+    int m, n, k;
+
+    if (transA == CblasTrans && transB == CblasTrans)
+        return dgemm_no_vect(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+    
+    if (beta != 1.) {
+        __m256d vec_beta = _mm256_set1_pd(beta);
+        for (n = 0; n < N; n++) {
+            for (m = 0; m + NB_DOUBLE <= M; m += NB_DOUBLE) {
+                __m256d vec_C = _mm256_loadu_pd(C + ldc * n + m);
+                __m256d vec_mul = _mm256_mul_pd(vec_beta, vec_C);
+                _mm256_storeu_pd(C + ldc * n + m, vec_mul);
+            }
+            for (; m < M; m++) {
+                C[ldc * n + m] *= beta;
+            }
+        }
+    }
+
+    __m256d vec_alpha = _mm256_set1_pd(alpha);
+
+    if (transA == CblasNoTrans && transB == CblasNoTrans) {
+        for (n = 0; n < N; n++) {
+            for (k = 0; k < K; k++) {
+                __m256d vec_B = _mm256_set1_pd(B[ldb * n + k]);
+                for (m = 0; m + NB_DOUBLE <= M; m += NB_DOUBLE) {
+                    __m256d vec_C = _mm256_loadu_pd(C + ldc * n + m);
+                    __m256d vec_A = _mm256_loadu_pd(A + lda * k + m);
+                    vec_C = _mm256_add_pd(vec_C, _mm256_mul_pd(vec_alpha, _mm256_mul_pd(vec_A, vec_B)));
+                    _mm256_storeu_pd(C + ldc * n + m, vec_C);
+                }
+                for (; m < M; m++) {
+                    C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * n + k];
+                }
+            }
+        }
+    }
+    
+    else if (transA == CblasNoTrans && transB == CblasTrans) {
+        for (n = 0; n < N; n++) {
+            for (k = 0; k < K; k++) {
+                __m256d vec_B = _mm256_set1_pd(B[ldb * k + n]);
+                for (m = 0; m + NB_DOUBLE <= M; m += NB_DOUBLE) {
+                    __m256d vec_C = _mm256_loadu_pd(C + ldc * n + m);
+                    __m256d vec_A = _mm256_loadu_pd(A + lda * k + m);
+                    vec_C = _mm256_add_pd(vec_C, _mm256_mul_pd(vec_alpha, _mm256_mul_pd(vec_A, vec_B)));
+                    _mm256_storeu_pd(C + ldc * n + m, vec_C);
+                }
+                for (; m < M; m++) {
+                    C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * k + n];
+                }
+            }
+        }
+    }
+
+    else if (transA == CblasTrans && transB == CblasNoTrans) {
+        for (m = 0; m < M; m++) {
+            for (n = 0; n < N; n++) {
+                __m256d vec_B = _mm256_set1_pd(B[ldb * k + n]);
+                for (k = 0; k + NB_DOUBLE <= K; k += NB_DOUBLE) {
+                    __m256d vec_A = _mm256_loadu_pd(A + lda * m + k);
+                    __m256d vec_B = _mm256_loadu_pd(B + ldb * n + k);
+                    __m256d vec_mult = _mm256_mul_pd(vec_alpha, _mm256_mul_pd(vec_A, vec_B));
+
+                    double tmp[NB_DOUBLE];
+                    _mm256_storeu_pd(tmp, vec_mult);
+                    for (int i = 0; i < NB_DOUBLE; i++) {
+                        C[ldc * n + m] += tmp[i];
+                    }
+                }
+                for (; k < K; k++) {
+                    C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * n + k];
+                }
+            }
+        }
+    }
+
+    return ALGONUM_SUCCESS;
+}
+
+#endif
 
 #define DGEMM_TILED_LOOP(A_formula, B_formula, C_formula)                                                                                                      \
     {                                                                                                                                                          \
@@ -242,6 +329,33 @@ int dgemm_seq_tiled(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE
     return ALGONUM_SUCCESS;
 }
 
+int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha, const double *A,
+              const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
+    int m, n, k;
+
+    if (layout == CblasRowMajor) {
+        return ALGONUM_NOT_IMPLEMENTED;
+    }
+
+    if (dgemm_avx == 256)
+#ifdef __AVX2__
+        return dgemm_avx2(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+#else
+        return dgemm_no_vect(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+#endif
+
+    if (dgemm_avx == 512)
+#ifdef __AVX512F__
+        return dgemm_avx2(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+#else
+        return dgemm_no_vect(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+#endif
+    
+    return dgemm_no_vect(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+
+    return ALGONUM_SUCCESS;
+}
+
 /**
  * @brief Registers a sequential DGEMM variant.
  *
@@ -270,10 +384,12 @@ int dgemm_seq_tiled(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE
                                                                                                                                                                \
         register_fct(&fct_dgemm_##suffix, ALGO_GEMM);                                                                                                          \
                                                                                                                                                                \
-        dgemm_seq_block_size = myblas_getenv_value_int("BLOCKSIZE", 32);                                                                                       \
+        dgemm_seq_block_size = myblas_getenv_value_int("BLOCKSIZE", 32); \
+        dgemm_avx = myblas_getenv_value_int("DGEMM_AVX", 0);                                                                                       \
     }
 
 REGISTER_DGEMM_VARIANT(seq, dgemm_seq, "seq")
+REGISTER_DGEMM_VARIANT(no_vect, dgemm_no_vect, "no_vect")
 REGISTER_DGEMM_VARIANT(seq_ijk, dgemm_seq_ijk, "seq_ijk")
 REGISTER_DGEMM_VARIANT(seq_ikj, dgemm_seq_ikj, "seq_ikj")
 REGISTER_DGEMM_VARIANT(seq_kij, dgemm_seq_kij, "seq_kij")
@@ -281,3 +397,7 @@ REGISTER_DGEMM_VARIANT(seq_kji, dgemm_seq_kji, "seq_kji")
 REGISTER_DGEMM_VARIANT(seq_jik, dgemm_seq_jik, "seq_jik")
 REGISTER_DGEMM_VARIANT(seq_jki, dgemm_seq_jki, "seq_jki")
 REGISTER_DGEMM_VARIANT(seq_tiled, dgemm_seq_tiled, "seq_tiled")
+
+#ifdef __AVX2__
+REGISTER_DGEMM_VARIANT(avx2, dgemm_avx2, "avx2")
+#endif

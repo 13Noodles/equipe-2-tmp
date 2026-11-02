@@ -11,7 +11,7 @@
 # You shoudl not have to modify it.
 #
 ###
-cmake_minimum_required (VERSION 3.3)
+cmake_minimum_required (VERSION 3.5)
 project(myblas)
 
 ## # Disable in source directory build
@@ -193,6 +193,11 @@ find_package(CBLAS REQUIRED)
 # Search for lapacke in sequential
 set( LAPACKE_MT FALSE )
 find_package(LAPACKE REQUIRED)
+
+# Enable AVX instructions
+if (ENABLE_AVX2)
+  add_compile_options(-mavx2)
+endif()
 
 #
 # Add libraries
