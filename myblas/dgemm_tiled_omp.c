@@ -14,99 +14,78 @@
  */
 #include "myblas.h"
 
-int dgemm_tiled_omp( CBLAS_LAYOUT layout,
-                     CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB,
-                     int M, int N, int K, int b,
-                     double alpha, const double **A,
-                                   const double **B,
-                     double beta,        double **C )
-{
+int dgemm_tiled_omp(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, int M, int N, int K, int b, double alpha, const double **A,
+                    const double **B, double beta, double **C) {
     double lbeta;
     /* Let's compute the total number of tiles with a *ceil* */
-    int MT = my_iceil( M, b );
-    int NT = my_iceil( N, b );
-    int KT = my_iceil( K, b );
-    int m, n, k, mm, nn, kk;
+    int MT = my_iceil(M, b);
+    int NT = my_iceil(N, b);
+    int KT = my_iceil(K, b);
 
-    if ( transA == CblasNoTrans ) {
-        if ( transB == CblasNoTrans ) {
-            for( m=0; m<MT; m++ ) {
-                mm = m == (MT-1) ? M - m * b : b;
+    if (transA == CblasNoTrans) {
+        if (transB == CblasNoTrans) {
+#pragma omp parallel for collapse(2)
+            for (int m = 0; m < MT; m++) {
+                int mm = m == (MT - 1) ? M - m * b : b;
 
-                for( n=0; n<NT; n++ ) {
-                    nn = n == (NT-1) ? N - n * b : b;
+                for (int n = 0; n < NT; n++) {
+                    int nn = n == (NT - 1) ? N - n * b : b;
 
-                    for( k=0; k<KT; k++ ) {
-                        kk = k == (KT-1) ? K - k * b : b;
+                    for (int k = 0; k < KT; k++) {
+                        int kk = k == (KT - 1) ? K - k * b : b;
 
                         lbeta = (k == 0) ? beta : 1.;
-                        dgemm_seq( CblasColMajor, transA, transB,
-                                   mm, nn, kk,
-                                   alpha, A[ MT * k + m ], b,
-                                          B[ KT * n + k ], b,
-                                   lbeta, C[ MT * n + m ], b );
+                        dgemm_seq(CblasColMajor, transA, transB, mm, nn, kk, alpha, A[MT * k + m], b, B[KT * n + k], b, lbeta, C[MT * n + m], b);
+                    }
+                }
+            }
+        } else {
+#pragma omp parallel for collapse(2)
+            for (int m = 0; m < MT; m++) {
+                int mm = m == (MT - 1) ? M - m * b : b;
+
+                for (int n = 0; n < NT; n++) {
+                    int nn = n == (NT - 1) ? N - n * b : b;
+
+                    for (int k = 0; k < KT; k++) {
+                        int kk = k == (KT - 1) ? K - k * b : b;
+
+                        lbeta = (k == 0) ? beta : 1.;
+                        dgemm_seq(CblasColMajor, transA, transB, mm, nn, kk, alpha, A[MT * k + m], b, B[NT * k + n], b, lbeta, C[MT * n + m], b);
                     }
                 }
             }
         }
-        else {
-            for( m=0; m<MT; m++ ) {
-                mm = m == (MT-1) ? M - m * b : b;
+    } else {
+        if (transB == CblasNoTrans) {
+#pragma omp parallel for collapse(2)
+            for (int m = 0; m < MT; m++) {
+                int mm = m == (MT - 1) ? M - m * b : b;
 
-                for( n=0; n<NT; n++ ) {
-                    nn = n == (NT-1) ? N - n * b : b;
+                for (int n = 0; n < NT; n++) {
+                    int nn = n == (NT - 1) ? N - n * b : b;
 
-                    for( k=0; k<KT; k++ ) {
-                        kk = k == (KT-1) ? K - k * b : b;
+                    for (int k = 0; k < KT; k++) {
+                        int kk = k == (KT - 1) ? K - k * b : b;
 
                         lbeta = (k == 0) ? beta : 1.;
-                        dgemm_seq( CblasColMajor, transA, transB,
-                                   mm, nn, kk,
-                                   alpha, A[ MT * k + m ], b,
-                                          B[ NT * k + n ], b,
-                                   lbeta, C[ MT * n + m ], b );
+                        dgemm_seq(CblasColMajor, transA, transB, mm, nn, kk, alpha, A[KT * m + k], b, B[KT * n + k], b, lbeta, C[MT * n + m], b);
                     }
                 }
             }
-        }
-    }
-    else {
-        if ( transB == CblasNoTrans ) {
-            for( m=0; m<MT; m++ ) {
-                mm = m == (MT-1) ? M - m * b : b;
+        } else {
+#pragma omp parallel for collapse(2)
+            for (int m = 0; m < MT; m++) {
+                int mm = m == (MT - 1) ? M - m * b : b;
 
-                for( n=0; n<NT; n++ ) {
-                    nn = n == (NT-1) ? N - n * b : b;
+                for (int n = 0; n < NT; n++) {
+                    int nn = n == (NT - 1) ? N - n * b : b;
 
-                    for( k=0; k<KT; k++ ) {
-                        kk = k == (KT-1) ? K - k * b : b;
+                    for (int k = 0; k < KT; k++) {
+                        int kk = k == (KT - 1) ? K - k * b : b;
 
                         lbeta = (k == 0) ? beta : 1.;
-                        dgemm_seq( CblasColMajor, transA, transB,
-                                   mm, nn, kk,
-                                   alpha, A[ KT * m + k ], b,
-                                          B[ KT * n + k ], b,
-                                   lbeta, C[ MT * n + m ], b );
-                    }
-                }
-            }
-        }
-        else {
-            for( m=0; m<MT; m++ ) {
-                mm = m == (MT-1) ? M - m * b : b;
-
-                for( n=0; n<NT; n++ ) {
-                    nn = n == (NT-1) ? N - n * b : b;
-
-                    for( k=0; k<KT; k++ ) {
-                        kk = k == (KT-1) ? K - k * b : b;
-
-                        lbeta = (k == 0) ? beta : 1.;
-                        dgemm_seq( CblasColMajor, transA, transB,
-                                   mm, nn, kk,
-                                   alpha, A[ KT * m + k ], b,
-                                          B[ NT * k + n ], b,
-                                   lbeta, C[ MT * n + m ], b );
+                        dgemm_seq(CblasColMajor, transA, transB, mm, nn, kk, alpha, A[KT * m + k], b, B[NT * k + n], b, lbeta, C[MT * n + m], b);
                     }
                 }
             }
