@@ -195,10 +195,12 @@ testone_dgemm_tiled( dplrnt_tiled_fct_t dplrnt,
     }
     else {
         if ( global_options.mpirank == 0 ) {
-            printf( "tA=%s tB=%s M= %4d N= %4d K= %4d: %le GFlop/s\n",
-                    (transA == CblasNoTrans) ? "NoTrans" : "Trans",
-                    (transB == CblasNoTrans) ? "NoTrans" : "Trans",
-                    M, N, K, gflops );
+            // printf( "tA=%s tB=%s M= %4d N= %4d K= %4d: %le GFlop/s\n",
+            //         (transA == CblasNoTrans) ? "NoTrans" : "Trans",
+            //         (transB == CblasNoTrans) ? "NoTrans" : "Trans",
+            //         M, N, K, gflops );
+            printf("%d,%d,%d,%d,%le\n", M, N, K, b, gflops);
+
         }
     }
 
