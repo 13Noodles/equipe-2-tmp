@@ -223,7 +223,7 @@ int dgemm_seq_tiled(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE
     int N_tile_size = dgemm_seq_block_size;
     int K_tile_size = dgemm_seq_block_size;
 
-    if ((K == 0) || (alpha == 0) || (beta == 1) || (M < M_tile_size) || (N < N_tile_size) || (K < K_tile_size)) {
+    if ((M < M_tile_size) || (N < N_tile_size) || (K < K_tile_size)) {
         return dgemm_seq(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
     }
 
