@@ -195,52 +195,59 @@ int dgemm_avx2(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE tran
               const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
     int m, n, k;
 
-    if (transA == CblasTrans && transB == CblasTrans)
+    if (transA == CblasTrans && transB == CblasTrans) {
         return dgemm_no_vect(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+    }
     
+    __m256d vec_alpha = _mm256_set1_pd(alpha);
+    __m256d vec_beta = _mm256_set1_pd(beta);
+
     if (beta != 1.) {
-        __m256d vec_beta = _mm256_set1_pd(beta);
         for (n = 0; n < N; n++) {
+
             for (m = 0; m + NB_DOUBLE <= M; m += NB_DOUBLE) {
                 __m256d vec_C = _mm256_loadu_pd(C + ldc * n + m);
                 __m256d vec_mul = _mm256_mul_pd(vec_beta, vec_C);
                 _mm256_storeu_pd(C + ldc * n + m, vec_mul);
             }
+
             for (; m < M; m++) {
                 C[ldc * n + m] *= beta;
             }
         }
     }
 
-    __m256d vec_alpha = _mm256_set1_pd(alpha);
-
     if (transA == CblasNoTrans && transB == CblasNoTrans) {
         for (n = 0; n < N; n++) {
             for (k = 0; k < K; k++) {
                 __m256d vec_B = _mm256_set1_pd(B[ldb * n + k]);
+
                 for (m = 0; m + NB_DOUBLE <= M; m += NB_DOUBLE) {
                     __m256d vec_C = _mm256_loadu_pd(C + ldc * n + m);
                     __m256d vec_A = _mm256_loadu_pd(A + lda * k + m);
-                    vec_C = _mm256_add_pd(vec_C, _mm256_mul_pd(vec_alpha, _mm256_mul_pd(vec_A, vec_B)));
+                    vec_C = _mm256_fmadd_pd(vec_alpha, _mm256_mul_pd(vec_A, vec_B), vec_C);
                     _mm256_storeu_pd(C + ldc * n + m, vec_C);
                 }
+
                 for (; m < M; m++) {
                     C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * n + k];
                 }
             }
         }
     }
-    
+
     else if (transA == CblasNoTrans && transB == CblasTrans) {
         for (n = 0; n < N; n++) {
             for (k = 0; k < K; k++) {
                 __m256d vec_B = _mm256_set1_pd(B[ldb * k + n]);
+
                 for (m = 0; m + NB_DOUBLE <= M; m += NB_DOUBLE) {
                     __m256d vec_C = _mm256_loadu_pd(C + ldc * n + m);
                     __m256d vec_A = _mm256_loadu_pd(A + lda * k + m);
-                    vec_C = _mm256_add_pd(vec_C, _mm256_mul_pd(vec_alpha, _mm256_mul_pd(vec_A, vec_B)));
+                    vec_C = _mm256_fmadd_pd(vec_alpha, _mm256_mul_pd(vec_A, vec_B), vec_C);
                     _mm256_storeu_pd(C + ldc * n + m, vec_C);
                 }
+
                 for (; m < M; m++) {
                     C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * k + n];
                 }
@@ -252,17 +259,20 @@ int dgemm_avx2(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE tran
         for (m = 0; m < M; m++) {
             for (n = 0; n < N; n++) {
                 __m256d vec_B = _mm256_set1_pd(B[ldb * k + n]);
+
+                __m256d vec_result = _mm256_setzero_pd();;
                 for (k = 0; k + NB_DOUBLE <= K; k += NB_DOUBLE) {
                     __m256d vec_A = _mm256_loadu_pd(A + lda * m + k);
                     __m256d vec_B = _mm256_loadu_pd(B + ldb * n + k);
-                    __m256d vec_mult = _mm256_mul_pd(vec_alpha, _mm256_mul_pd(vec_A, vec_B));
-
-                    double tmp[NB_DOUBLE];
-                    _mm256_storeu_pd(tmp, vec_mult);
-                    for (int i = 0; i < NB_DOUBLE; i++) {
-                        C[ldc * n + m] += tmp[i];
-                    }
+                    vec_result = _mm256_fmadd_pd(vec_alpha, _mm256_mul_pd(vec_A, vec_B), vec_result);
                 }
+
+                double tmp[NB_DOUBLE];
+                _mm256_storeu_pd(tmp, vec_result);
+                for (int i = 0; i < NB_DOUBLE; i++) {
+                    C[ldc * n + m] += tmp[i];
+                }
+
                 for (; k < K; k++) {
                     C[ldc * n + m] += alpha * A[lda * m + k] * B[ldb * n + k];
                 }

@@ -196,7 +196,7 @@ find_package(LAPACKE REQUIRED)
 
 # Enable AVX instructions
 if (ENABLE_AVX2)
-  add_compile_options(-mavx2)
+  add_compile_options(-mavx2 -mfma)
 endif()
 
 #
