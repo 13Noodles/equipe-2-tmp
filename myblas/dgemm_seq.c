@@ -13,7 +13,6 @@
  *
  */
 #include "myblas.h"
-#include "utils.h"
 
 // Exemple of ways to add additionnal parameters to your kernel
 // See the registration function to change its value
@@ -186,7 +185,6 @@ int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE trans
         }
     }
 
-    // affiche(M, N, C, ldc, stdout);
     return ALGONUM_SUCCESS;
 }
 
