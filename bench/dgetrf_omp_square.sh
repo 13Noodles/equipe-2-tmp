@@ -11,8 +11,8 @@ mkdir -p $result_path
 
 N=$N_start
 
-# omp-tasks is not included here
 variants=("dgetf2" "bloc" "omp-rec" "vendor")
+variants_blocs=("omp-tasks" "omp-for")
 tasks_tilesizes=(32 64 128)
 
 echo "variant,iteration,M,N,GFLOPS" > "$result_path/${filename_end}"
@@ -32,15 +32,18 @@ do
         done
     done
 
-    for idx in "${!tasks_tilesizes[@]}"
+    for idx in "${!variants_blocs[@]}"
     do
-
-        i=0
-        while [ "$i" -lt "$iter_number" ];
+        for idx_tile in "${!tasks_tilesizes[@]}"
         do
-            printf "omp-tasks-${tasks_tilesizes[$idx]},$i,%s\n" $(DGETRF_OMP_TILESIZE=${tasks_tilesizes[$idx]} ./$perf_exec_path -v omp-tasks -M $N -N $N) >> "$result_path/${filename_end}"
 
-            i=$((i + 1))
+            i=0
+            while [ "$i" -lt "$iter_number" ];
+            do
+                printf "${variants_blocs[$idx]}-${tasks_tilesizes[$idx_tile]},$i,%s\n" $(DGETRF_OMP_TILESIZE=${tasks_tilesizes[$idx_tile]} ./$perf_exec_path -v omp-tasks -M $N -N $N) >> "$result_path/${filename_end}"
+
+                i=$((i + 1))
+            done
         done
     done
 
