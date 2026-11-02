@@ -41,6 +41,7 @@ int dgetrf_omp_rec(CBLAS_LAYOUT layout, int M, int N, double *A, int lda) {
     return ALGONUM_SUCCESS;
 }
 
+// This is shit, i'll maybe fix it later
 int dgetrf_omp_tasks(CBLAS_LAYOUT layout, int M, int N, double *A, int lda) {
     int K = (M < N) ? M : N;
 
