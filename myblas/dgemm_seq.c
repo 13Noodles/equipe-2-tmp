@@ -160,8 +160,8 @@ GENERATE_DGEMM_VARIANT(jki, DGEMM_JKI)
 
 // The functions are called instead of the macros because some weird shit seems happends with the optimimzations and loop reordering
 // The same thing happens if the specialized functions (defined with GENERATE_DGEMM_VARIANT) are inlined
-int dgemm_no_vect(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha, const double *A,
-              const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
+int dgemm_no_vect(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha,
+                  const double *A, const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
     int m, n, k;
 
     if (transA == CblasNoTrans) {
@@ -192,13 +192,13 @@ int dgemm_no_vect(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE t
 #define NB_DOUBLE sizeof(__m256d) / sizeof(double)
 
 int dgemm_avx2(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha, const double *A,
-              const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
+               const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
     int m, n, k;
 
     if (transA == CblasTrans && transB == CblasTrans) {
         return dgemm_no_vect(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
     }
-    
+
     __m256d vec_alpha = _mm256_set1_pd(alpha);
     __m256d vec_beta = _mm256_set1_pd(beta);
 
@@ -260,7 +260,8 @@ int dgemm_avx2(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE tran
             for (n = 0; n < N; n++) {
                 __m256d vec_B = _mm256_set1_pd(B[ldb * k + n]);
 
-                __m256d vec_result = _mm256_setzero_pd();;
+                __m256d vec_result = _mm256_setzero_pd();
+                ;
                 for (k = 0; k + NB_DOUBLE <= K; k += NB_DOUBLE) {
                     __m256d vec_A = _mm256_loadu_pd(A + lda * m + k);
                     __m256d vec_B = _mm256_loadu_pd(B + ldb * n + k);
@@ -285,7 +286,7 @@ int dgemm_avx2(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE tran
 
 #endif
 
-#define DGEMM_TILED_LOOP(A_formula, B_formula, C_formula)                                                                                                      \
+#define DGEMM_TILED_LOOP(A_formula, B_formula, C_formula, dgemm_func)                                                                                          \
     {                                                                                                                                                          \
         for (int row = 0; row < M; row += M_tile_size) {                                                                                                       \
             int tile_rows = MIN(M_tile_size, M - row);                                                                                                         \
@@ -297,7 +298,7 @@ int dgemm_avx2(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE tran
                     int tile_ks = MIN(K_tile_size, K - k);                                                                                                     \
                     double current_beta = (k == 0) ? beta : 1;                                                                                                 \
                                                                                                                                                                \
-                    dgemm_seq(                                                                                                                                 \
+                    dgemm_func(                                                                                                                                \
                         layout, transA, transB, tile_rows, tile_cols, tile_ks, alpha, (A_formula), lda, (B_formula), ldb, current_beta, (C_formula), ldc);     \
                 }                                                                                                                                              \
             }                                                                                                                                                  \
@@ -306,33 +307,55 @@ int dgemm_avx2(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE tran
 
 int dgemm_seq_tiled(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE transB, const int M, const int N, const int K, const double alpha,
                     const double *A, const int lda, const double *B, const int ldb, const double beta, double *C, const int ldc) {
-    if (layout == CblasRowMajor) {
-        return ALGONUM_NOT_IMPLEMENTED;
-    };
     // NB:
     // - *_tile_size are left here for later:
     // separate sizes for each dimension might be usefull to tune perfs (?)
     // - if/when we tune the perfs: a lot of branches cause by MIN() might be avoided
+
+    int (*dgemm_func)(CBLAS_LAYOUT,
+                      CBLAS_TRANSPOSE,
+                      CBLAS_TRANSPOSE,
+                      const int,
+                      const int,
+                      const int,
+                      const double,
+                      const double *,
+                      const int,
+                      const double *,
+                      const int,
+                      const double,
+                      double *,
+                      const int) = dgemm_no_vect;
+
+#ifdef __AVX2__
+    if (dgemm_avx == 256)
+        dgemm_func = dgemm_avx2;
+#endif
+
+#ifdef __AVX512F__
+    if (dgemm_avx == 512)
+        dgemm_func = dgemm_avx2;
+#endif
 
     int M_tile_size = dgemm_seq_block_size;
     int N_tile_size = dgemm_seq_block_size;
     int K_tile_size = dgemm_seq_block_size;
 
     if ((M < M_tile_size) || (N < N_tile_size) || (K < K_tile_size)) {
-        return dgemm_seq(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
+        return dgemm_func(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
     }
 
     if (transA == CblasNoTrans) {
         if (transB == CblasNoTrans) {
-            DGEMM_TILED_LOOP(A + row + lda * k, B + k + ldb * col, C + row + ldc * col);
+            DGEMM_TILED_LOOP(A + row + lda * k, B + k + ldb * col, C + row + ldc * col, dgemm_func);
         } else {
-            DGEMM_TILED_LOOP(A + row + lda * k, B + col + ldb * k, C + row + ldc * col);
+            DGEMM_TILED_LOOP(A + row + lda * k, B + col + ldb * k, C + row + ldc * col, dgemm_func);
         }
     } else {
         if (transB == CblasNoTrans) {
-            DGEMM_TILED_LOOP(A + k + lda * row, B + k + ldb * col, C + row + ldc * col);
+            DGEMM_TILED_LOOP(A + k + lda * row, B + k + ldb * col, C + row + ldc * col, dgemm_func);
         } else {
-            DGEMM_TILED_LOOP(A + k + lda * row, B + col + ldb * k, C + row + ldc * col);
+            DGEMM_TILED_LOOP(A + k + lda * row, B + col + ldb * k, C + row + ldc * col, dgemm_func);
         }
     }
 
@@ -347,23 +370,7 @@ int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE trans
         return ALGONUM_NOT_IMPLEMENTED;
     }
 
-    if (dgemm_avx == 256)
-#ifdef __AVX2__
-        return dgemm_avx2(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
-#else
-        return dgemm_no_vect(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
-#endif
-
-    if (dgemm_avx == 512)
-#ifdef __AVX512F__
-        return dgemm_avx2(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
-#else
-        return dgemm_no_vect(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
-#endif
-    
-    return dgemm_no_vect(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
-
-    return ALGONUM_SUCCESS;
+    return dgemm_seq_tiled(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
 }
 
 /**
@@ -394,8 +401,8 @@ int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE trans
                                                                                                                                                                \
         register_fct(&fct_dgemm_##suffix, ALGO_GEMM);                                                                                                          \
                                                                                                                                                                \
-        dgemm_seq_block_size = myblas_getenv_value_int("BLOCKSIZE", 32); \
-        dgemm_avx = myblas_getenv_value_int("DGEMM_AVX", 0);                                                                                       \
+        dgemm_seq_block_size = myblas_getenv_value_int("BLOCKSIZE", 32);                                                                                       \
+        dgemm_avx = myblas_getenv_value_int("DGEMM_AVX", 0);                                                                                                   \
     }
 
 REGISTER_DGEMM_VARIANT(seq, dgemm_seq, "seq")
