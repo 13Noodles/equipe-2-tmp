@@ -5,7 +5,7 @@ N_step=$3
 iter_number=$4
 
 filename_end="dgetrf_omp_tiled_square_${N_start}_${N_end}_${N_step}_${iter_number}.csv"
-perf_exec_path="./build/debug/testings/perf_dgetrf"
+perf_exec_path="./build/release/testings/perf_dgetrf"
 result_path="./results"
 mkdir -p $result_path
 

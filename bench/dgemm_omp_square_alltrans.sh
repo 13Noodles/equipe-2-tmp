@@ -5,7 +5,7 @@ N_step=$3
 iter_number=$4
 
 filename_end="dgemm_omp_square_alltrans_${N_start}_${N_end}_${N_step}_${iter_number}.csv"
-perf_exec_path="./build/debug/testings/perf_dgemm"
+perf_exec_path="./build/release/testings/perf_dgemm"
 result_path="./results"
 mkdir -p $result_path
 
