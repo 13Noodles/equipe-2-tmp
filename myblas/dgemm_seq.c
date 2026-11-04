@@ -221,19 +221,22 @@ int dgemm_avx2(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE tran
 
     if (transA == CblasNoTrans && transB == CblasNoTrans) {
         for (n = 0; n < N; n++) {
-            for (k = 0; k < K; k++) {
-                __m256d vec_B = _mm256_set1_pd(B[ldb * n + k]);
+            for (m = 0; m + NB_DOUBLE <= M; m += NB_DOUBLE) {
 
-                for (m = 0; m + NB_DOUBLE <= M; m += NB_DOUBLE) {
-                    __m256d vec_C = _mm256_loadu_pd(C + ldc * n + m);
+                __m256d vec_C = _mm256_loadu_pd(C + ldc * n + m);
+                for (k = 0; k < K; k++) {
+                    __m256d vec_B = _mm256_set1_pd(B[ldb * n + k]);
                     __m256d vec_A = _mm256_loadu_pd(A + lda * k + m);
                     vec_C = _mm256_fmadd_pd(vec_alpha, _mm256_mul_pd(vec_A, vec_B), vec_C);
-                    _mm256_storeu_pd(C + ldc * n + m, vec_C);
                 }
 
-                for (; m < M; m++) {
+                _mm256_storeu_pd(C + ldc * n + m, vec_C);
+            }
+
+            for (; m < M; m++) {
+                for (k = 0; k < K; k++) {
                     C[ldc * n + m] += alpha * A[lda * k + m] * B[ldb * n + k];
-                }
+                }     
             }
         }
     }
