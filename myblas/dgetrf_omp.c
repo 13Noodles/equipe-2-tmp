@@ -16,7 +16,7 @@
 #include "utils.h"
 #include <assert.h>
 
-int dgetrf_omp_tile_size = -1;
+int dgetrf_omp_bloc_size = -1;
 
 int dgetrf_omp_rec(CBLAS_LAYOUT layout, int M, int N, double *A, int lda) {
     int K = (M > N) ? N : M;
@@ -44,7 +44,7 @@ int dgetrf_omp_rec(CBLAS_LAYOUT layout, int M, int N, double *A, int lda) {
 int dgetrf_omp_for(CBLAS_LAYOUT layout, int M, int N, double *A, int lda) {
     int K = (M < N) ? M : N;
 
-    int b = dgetrf_omp_tile_size <= 0 ? 1 : dgetrf_omp_tile_size;
+    int b = dgetrf_omp_bloc_size <= 0 ? 1 : dgetrf_omp_bloc_size;
     int nb_row_blocks = M / b + ((M / b * b - M > 0) ? 1 : 0);
     int nb_col_blocks = N / b + ((N / b * b - M > 0) ? 1 : 0);
     int nb_diag_blocks = (nb_col_blocks < nb_row_blocks) ? nb_col_blocks : nb_row_blocks;
@@ -107,7 +107,7 @@ int dgetrf_omp_for(CBLAS_LAYOUT layout, int M, int N, double *A, int lda) {
 int dgetrf_omp_tasks(CBLAS_LAYOUT layout, int M, int N, double *A, int lda) {
     int K = (M < N) ? M : N;
 
-    int b = dgetrf_omp_tile_size <= 0 ? 1 : dgetrf_omp_tile_size;
+    int b = dgetrf_omp_bloc_size <= 0 ? 1 : dgetrf_omp_bloc_size;
     int nb_row_blocks = M / b + ((M / b * b - M > 0) ? 1 : 0);
     int nb_col_blocks = N / b + ((N / b * b - M > 0) ? 1 : 0);
     int nb_diag_blocks = (nb_col_blocks < nb_row_blocks) ? nb_col_blocks : nb_row_blocks;
@@ -181,7 +181,7 @@ int dgetrf_omp(CBLAS_LAYOUT layout, int M, int N, double *A, int lda) {
         return ALGONUM_NOT_IMPLEMENTED;
     }
 
-    return dgetrf_omp_rec(layout, M, N, A, lda);
+    return dgetrf_omp_tasks(layout, M, N, A, lda);
 }
 
 #define REGISTER_DGETRF_VARIANT(suffix, func, display_name, description)                                                                                       \
@@ -203,9 +203,9 @@ int dgetrf_omp(CBLAS_LAYOUT layout, int M, int N, double *A, int lda) {
         register_fct(&fct_dgetrf_##suffix, ALGO_GETRF);                                                                                                        \
     }
 
-static void dgetrf_omp_tile_init_config(void) __attribute__((constructor));
+static void dgetrf_omp_bloc_init_config(void) __attribute__((constructor));
 
-static void dgetrf_omp_tile_init_config(void) { dgetrf_omp_tile_size = myblas_getenv_value_int("DGETRF_OMP_TILESIZE", 1); }
+static void dgetrf_omp_bloc_init_config(void) { dgetrf_omp_bloc_size = myblas_getenv_value_int("DGETRF_OMP_BLOCKSIZE", 64); }
 
 REGISTER_DGETRF_VARIANT(omp, dgetrf_omp, "omp", "Best version utilising openmp")
 REGISTER_DGETRF_VARIANT(omp_rec, dgetrf_omp_rec, "omp-rec", "Recursive version using dgemm_omp")
