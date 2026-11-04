@@ -16,7 +16,9 @@
 
 // Exemple of ways to add additionnal parameters to your kernel
 // See the registration function to change its value
-static int dgemm_seq_block_size = -1;
+static int dgemm_seq_block_M = -1;
+static int dgemm_seq_block_N = -1;
+static int dgemm_seq_block_K = -1;
 static int dgemm_avx = 0;
 
 #define MIN(a, b) ((a < b) ? a : b)
@@ -337,9 +339,9 @@ int dgemm_seq_tiled(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE
         dgemm_func = dgemm_avx2;
 #endif
 
-    int M_tile_size = dgemm_seq_block_size;
-    int N_tile_size = dgemm_seq_block_size;
-    int K_tile_size = dgemm_seq_block_size;
+    int M_tile_size = dgemm_seq_block_M;
+    int N_tile_size = dgemm_seq_block_N;
+    int K_tile_size = dgemm_seq_block_K;
 
     if ((M < M_tile_size) || (N < N_tile_size) || (K < K_tile_size)) {
         return dgemm_func(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc);
@@ -401,7 +403,9 @@ int dgemm_seq(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE trans
                                                                                                                                                                \
         register_fct(&fct_dgemm_##suffix, ALGO_GEMM);                                                                                                          \
                                                                                                                                                                \
-        dgemm_seq_block_size = myblas_getenv_value_int("BLOCKSIZE", 32);                                                                                       \
+        dgemm_seq_block_M = myblas_getenv_value_int("BLOCKM", 32);                                                                                             \
+        dgemm_seq_block_N = myblas_getenv_value_int("BLOCKN", 32);                                                                                             \
+        dgemm_seq_block_K = myblas_getenv_value_int("BLOCKK", 32);                                                                                             \
         dgemm_avx = myblas_getenv_value_int("DGEMM_AVX", 0);                                                                                                   \
     }
 
