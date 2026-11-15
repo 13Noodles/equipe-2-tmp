@@ -53,8 +53,8 @@ int dgemm_cuda_caller(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPO
     CUDA_CHECK(cudaMalloc((void **)&gpu_B, K * N * sizeof(double)));
     CUDA_CHECK(cudaMalloc((void **)&gpu_C, M * N * sizeof(double)));
 
-    const bool isTransA = transA == CblasTrans;
-    const bool isTransB = transB == CblasTrans;
+    const bool isTransA = !(transA == CblasNoTrans);
+    const bool isTransB = !(transB == CblasNoTrans);
 
     const int A_rows = isTransA ? K : M;
     const int A_cols = isTransA ? M : K;
@@ -91,7 +91,7 @@ int dgemm_cuda(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE tran
     return dgemm_cuda_caller(layout, transA, transB, M, N, K, alpha, A, lda, B, ldb, beta, C, ldc, dgemm_cuda_2D_wrapper);
 }
 
-#define REGISTER_DGEMM_CUDA_VARIANT(suffix, func, display_name)                                                                                                \
+#define REGISTER_DGEMM_CUDA_VARIANT(suffix, func, display_name, description)                                                                                   \
     static dgemm_fct_t valid_dgemm_##suffix __attribute__((unused)) = func;                                                                                    \
                                                                                                                                                                \
     fct_list_t fct_dgemm_##suffix;                                                                                                                             \
@@ -105,7 +105,7 @@ int dgemm_cuda(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE tran
         fct_dgemm_##suffix.tiled = 0;                                                                                                                          \
         fct_dgemm_##suffix.starpu = 0;                                                                                                                         \
         fct_dgemm_##suffix.name = display_name;                                                                                                                \
-        fct_dgemm_##suffix.helper = "CUDA implementation of DGEMM";                                                                                            \
+        fct_dgemm_##suffix.helper = description;                                                                                                               \
         fct_dgemm_##suffix.fctptr = func;                                                                                                                      \
         fct_dgemm_##suffix.next = NULL;                                                                                                                        \
                                                                                                                                                                \
@@ -117,6 +117,9 @@ int dgemm_cuda(CBLAS_LAYOUT layout, CBLAS_TRANSPOSE transA, CBLAS_TRANSPOSE tran
         register_fct(&fct_dgemm_##suffix, ALGO_GEMM);                                                                                                          \
     }
 
-REGISTER_DGEMM_CUDA_VARIANT(cuda_1D, dgemm_cuda_1D, "cuda_1D")
-REGISTER_DGEMM_CUDA_VARIANT(cuda_2D, dgemm_cuda_2D, "cuda_2D")
-REGISTER_DGEMM_CUDA_VARIANT(cuda, dgemm_cuda, "cuda")
+REGISTER_DGEMM_CUDA_VARIANT(cuda, dgemm_cuda, "cuda", "CUDA implementation of DGEMM, default version")
+
+/*
+REGISTER_DGEMM_CUDA_VARIANT(cuda_1D, dgemm_cuda_1D, "cuda_1D", "CUDA implementation of DGEMM, 1D version")
+REGISTER_DGEMM_CUDA_VARIANT(cuda_2D, dgemm_cuda_2D, "cuda_2D", "CUDA implementation of DGEMM, 2D version")
+*/

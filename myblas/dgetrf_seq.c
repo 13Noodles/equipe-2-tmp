@@ -60,17 +60,7 @@ int dgetrf_bloc(CBLAS_LAYOUT layout, int M, int N, double *A, int lda) {
 
 int dgetrf_seq(CBLAS_LAYOUT layout, int M, int N, double *A, int lda) { return dgetrf_bloc(layout, M, N, A, lda); }
 
-/**
- * @brief Registers a sequential DGETRF variant.
- *
- * Generates a descriptor and a constructor that initializes and registers
- * the specified DGETRF variant.
- *
- * @param suffix       Suffix identifying the variant.
- * @param func         Function implementing the DGETRF variant.
- * @param display_name Name used to identify the variant.
- */
-#define REGISTER_DGETRF_VARIANT(suffix, func, display_name)                                                                                                    \
+#define REGISTER_DGETRF_VARIANT(suffix, func, display_name, description)                                                                                       \
     static dgetrf_fct_t valid_dgetrf_##suffix __attribute__((unused)) = func;                                                                                  \
                                                                                                                                                                \
     fct_list_t fct_dgetrf_##suffix;                                                                                                                            \
@@ -82,7 +72,7 @@ int dgetrf_seq(CBLAS_LAYOUT layout, int M, int N, double *A, int lda) { return d
         fct_dgetrf_##suffix.tiled = 0;                                                                                                                         \
         fct_dgetrf_##suffix.starpu = 0;                                                                                                                        \
         fct_dgetrf_##suffix.name = display_name;                                                                                                               \
-        fct_dgetrf_##suffix.helper = "Sequential version of DGETRF";                                                                                           \
+        fct_dgetrf_##suffix.helper = description;                                                                                                              \
         fct_dgetrf_##suffix.fctptr = func;                                                                                                                     \
         fct_dgetrf_##suffix.next = NULL;                                                                                                                       \
                                                                                                                                                                \
@@ -93,6 +83,6 @@ static void dgetrf_bloc_init_config(void) __attribute__((constructor));
 
 static void dgetrf_bloc_init_config(void) { dgetrf_bloc_block_size = myblas_getenv_value_int("DGETRF_BLOCKSIZE", 1); }
 
-REGISTER_DGETRF_VARIANT(seq, dgetrf_seq, "seq")
-REGISTER_DGETRF_VARIANT(dgetf2, dgetrf_dgetf2, "dgetf2")
-REGISTER_DGETRF_VARIANT(bloc, dgetrf_bloc, "bloc")
+REGISTER_DGETRF_VARIANT(seq, dgetrf_seq, "seq", "Sequential version of DGETRF, default version")
+REGISTER_DGETRF_VARIANT(dgetf2, dgetrf_dgetf2, "dgetf2", "Sequential version of DGETRF")
+REGISTER_DGETRF_VARIANT(bloc, dgetrf_bloc, "bloc", "Sequential version of DGETRF, blocked")

@@ -104,7 +104,7 @@ add_library( myblas
   )
 
 target_link_libraries( myblas PUBLIC algonum )
-target_link_libraries( myblas PUBLIC OpenMP::OpenMP_C )
+target_link_options( myblas PUBLIC ${OpenMP_C_FLAGS} )
 
 if(ENABLE_MPI)
   target_link_libraries( myblas PUBLIC MPI::MPI_C )
@@ -117,6 +117,8 @@ endif()
 
 if (ENABLE_OPENACC)
     target_link_libraries( myblas PUBLIC OpenACC::OpenACC_C )
+    target_compile_options(myblas PRIVATE -foffload-options=nvptx-none=-fcf-protection=none )
+    target_link_options( myblas PRIVATE -foffload-options=nvptx-none=-fcf-protection=none )
 endif()
 
 if(ENABLE_STARPU)

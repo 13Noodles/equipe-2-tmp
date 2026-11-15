@@ -16,8 +16,7 @@
 #include "myblas.h"
 
 int
-dgetrf_openacc( CBLAS_LAYOUT layout,
-                int M, int N, int b, double *A )
+dgetrf_openacc(CBLAS_LAYOUT layout, int M, int N, double *A, int lda)
 {
     return ALGONUM_NOT_IMPLEMENTED;
 }
@@ -35,7 +34,7 @@ void dgetrf_openacc_init( void ) __attribute__( ( constructor ) );
 void
 dgetrf_openacc_init( void )
 {
-    memset( fct_dgemm_openacc, 0, sizeof( fct_list_t ) );
+    memset( &fct_dgetrf_openacc, 0, sizeof( fct_list_t ) );
     fct_dgetrf_openacc.openacc = 1;
     fct_dgetrf_openacc.tiled   = 0;
     fct_dgetrf_openacc.name    = "openacc";
