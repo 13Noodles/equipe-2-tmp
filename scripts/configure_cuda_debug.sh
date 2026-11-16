@@ -1,4 +1,3 @@
-export LD_PRELOAD=/usr/lib64/libcuda.so
 guix shell --pure -D mini-chameleon-cuda bash gcc-toolchain -- bash -c '
     rm -rf build/cuda_debug compile_commands.json
     mkdir -p build/cuda_debug
