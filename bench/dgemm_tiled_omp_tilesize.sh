@@ -4,6 +4,9 @@
 # Compare GFLops with tile sizes
 # Value fixed during exec: Matrix size, number of threads
 
+# example: ./bench/dgemm_tiled_omp_tilesize.sh 100 10 8 16 16 102 4
+# then plot with perf_dgemm_omp_tiled_tilezise.py
+
 N=$1
 iter_number=$2
 nbthreads=$3

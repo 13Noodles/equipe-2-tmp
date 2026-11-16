@@ -36,7 +36,7 @@ for variant in df["variant"].unique():
 plt.legend()
 plt.xlabel("tile size")
 plt.ylabel("Median GFlop/s over 10 executions")
-plt.xticks(np.arange(0, max(df_raw["b"]), 16))
+# plt.xticks(np.arange(0, max(df_raw["b"]), 16))
 plt.title(f"M=N=K={matrix_size}, {nb_threads} threads")
 
 if os.getenv("SSH_CONNECTION"):
