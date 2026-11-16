@@ -77,8 +77,7 @@ int dgemm_tiled_mpi( CBLAS_LAYOUT layout,
                                        alpha, Aptr, b, Bptr, b,
                                        lbeta, C[ MT * n + m ], b );
                         }
-                    }
-                    else {
+                    } else {
                         for( k=0; k<KT; k++ ) {
                             kk = k == (KT-1) ? K - k * b : b;
                             lbeta = (k == 0) ? beta : 1.;
@@ -99,13 +98,190 @@ int dgemm_tiled_mpi( CBLAS_LAYOUT layout,
                     }
                 }
             }
-        }
-        else {
-            return ALGONUM_NOT_IMPLEMENTED;
+        } else { // transA == false, transB = true
+            for( m=0; m<MT; m++ ) {
+                mm = m == (MT-1) ? M - m * b : b;
+
+                for( n=0; n<NT; n++ ) {
+                    nn = n == (NT-1) ? N - n * b : b;
+                    ownerC = get_rank_of( m, n );
+
+                    if ( global_options.mpirank == ownerC ) {
+                        for( k=0; k<KT; k++ ) {
+                            kk = k == (KT-1) ? K - k * b : b;
+                            lbeta = (k == 0) ? beta : 1.;
+
+                            ownerA = get_rank_of( m, k );
+                            ownerB = get_rank_of( k, n );
+
+                            if ( global_options.mpirank == ownerA ) {
+                                Aptr = A[MT * k + m];
+                            }
+                            else {
+                                MPI_Recv( wsA, b*kk, MPI_DOUBLE,
+                                          ownerA, MT * k + m, MPI_COMM_WORLD, &status );
+                                Aptr = wsA;
+                            }
+
+                            if ( global_options.mpirank == ownerB ) {
+                                Bptr = B[NT * k + n];
+                            }
+                            else {
+                                MPI_Recv( wsB, b*nn, MPI_DOUBLE,
+                                          ownerB, KT * n + k, MPI_COMM_WORLD, &status );
+                                Bptr = wsB;
+                            }
+
+                            dgemm_seq( CblasColMajor, transA, transB,
+                                       mm, nn, kk,
+                                       alpha, Aptr, b, Bptr, b,
+                                       lbeta, C[ MT * n + m ], b );
+                        }
+                    } else {
+                        for( k=0; k<KT; k++ ) {
+                            kk = k == (KT-1) ? K - k * b : b;
+                            lbeta = (k == 0) ? beta : 1.;
+
+                            ownerA = get_rank_of( m, k );
+                            ownerB = get_rank_of( k, n );
+
+                            if ( global_options.mpirank == ownerA ) {
+                                MPI_Send( A[MT * k + m], b * kk, MPI_DOUBLE,
+                                          ownerC, MT * k + m, MPI_COMM_WORLD );
+                            }
+
+                            if ( global_options.mpirank == ownerB ) {
+                                MPI_Send( B[KT * k + n], b * nn, MPI_DOUBLE,
+                                          ownerC, KT * n + k, MPI_COMM_WORLD );
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
     else {
-        return ALGONUM_NOT_IMPLEMENTED;
+        if (transB == CblasNoTrans) { // && transA == true
+            for( m=0; m<MT; m++ ) {
+                mm = m == (MT-1) ? M - m * b : b;
+
+                for( n=0; n<NT; n++ ) {
+                    nn = n == (NT-1) ? N - n * b : b;
+                    ownerC = get_rank_of( m, n );
+
+                    if ( global_options.mpirank == ownerC ) {
+                        for( k=0; k<KT; k++ ) {
+                            kk = k == (KT-1) ? K - k * b : b;
+                            lbeta = (k == 0) ? beta : 1.;
+
+                            ownerA = get_rank_of( m, k );
+                            ownerB = get_rank_of( k, n );
+
+                            if ( global_options.mpirank == ownerA ) {
+                                Aptr = A[KT * m + k];
+                            }
+                            else {
+                                MPI_Recv( wsA, b*kk, MPI_DOUBLE,
+                                          ownerA, MT * k + m, MPI_COMM_WORLD, &status );
+                                Aptr = wsA;
+                            }
+
+                            if ( global_options.mpirank == ownerB ) {
+                                Bptr = B[KT * n + k];
+                            }
+                            else {
+                                MPI_Recv( wsB, b*nn, MPI_DOUBLE,
+                                          ownerB, KT * n + k, MPI_COMM_WORLD, &status );
+                                Bptr = wsB;
+                            }
+
+                            dgemm_seq( CblasColMajor, transA, transB,
+                                       mm, nn, kk,
+                                       alpha, Aptr, b, Bptr, b,
+                                       lbeta, C[ MT * n + m ], b );
+                        }
+                    } else {
+                        for( k=0; k<KT; k++ ) {
+                            kk = k == (KT-1) ? K - k * b : b;
+                            lbeta = (k == 0) ? beta : 1.;
+
+                            ownerA = get_rank_of( m, k );
+                            ownerB = get_rank_of( k, n );
+
+                            if ( global_options.mpirank == ownerA ) {
+                                MPI_Send( A[KT * m + k], b * kk, MPI_DOUBLE,
+                                          ownerC, MT * k + m, MPI_COMM_WORLD );
+                            }
+
+                            if ( global_options.mpirank == ownerB ) {
+                                MPI_Send( B[KT * n + k], b * nn, MPI_DOUBLE,
+                                          ownerC, KT * n + k, MPI_COMM_WORLD );
+                            }
+                        }
+                    }
+                }
+            }
+        } else { // transB == true && transA == true
+                for( m=0; m<MT; m++ ) {
+                mm = m == (MT-1) ? M - m * b : b;
+
+                for( n=0; n<NT; n++ ) {
+                    nn = n == (NT-1) ? N - n * b : b;
+                    ownerC = get_rank_of( m, n );
+
+                    if ( global_options.mpirank == ownerC ) {
+                        for( k=0; k<KT; k++ ) {
+                            kk = k == (KT-1) ? K - k * b : b;
+                            lbeta = (k == 0) ? beta : 1.;
+
+                            ownerA = get_rank_of( m, k );
+                            ownerB = get_rank_of( k, n );
+
+                            if ( global_options.mpirank == ownerA ) {
+                                Aptr = A[KT * m + k];
+                            }
+                            else {
+                                MPI_Recv( wsA, b*kk, MPI_DOUBLE,
+                                          ownerA, MT * k + m, MPI_COMM_WORLD, &status );
+                                Aptr = wsA;
+                            }
+
+                            if ( global_options.mpirank == ownerB ) {
+                                Bptr = B[NT * k + n];
+                            }
+                            else {
+                                MPI_Recv( wsB, b*nn, MPI_DOUBLE,
+                                          ownerB, KT * n + k, MPI_COMM_WORLD, &status );
+                                Bptr = wsB;
+                            }
+
+                            dgemm_seq( CblasColMajor, transA, transB,
+                                       mm, nn, kk,
+                                       alpha, Aptr, b, Bptr, b,
+                                       lbeta, C[ MT * n + m ], b );
+                        }
+                    } else {
+                        for( k=0; k<KT; k++ ) {
+                            kk = k == (KT-1) ? K - k * b : b;
+                            lbeta = (k == 0) ? beta : 1.;
+
+                            ownerA = get_rank_of( m, k );
+                            ownerB = get_rank_of( k, n );
+
+                            if ( global_options.mpirank == ownerA ) {
+                                MPI_Send( A[KT * m + k], b * kk, MPI_DOUBLE,
+                                          ownerC, MT * k + m, MPI_COMM_WORLD );
+                            }
+
+                            if ( global_options.mpirank == ownerB ) {
+                                MPI_Send( B[NT * k + n], b * nn, MPI_DOUBLE,
+                                          ownerC, KT * n + k, MPI_COMM_WORLD );
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     return ALGONUM_SUCCESS;
